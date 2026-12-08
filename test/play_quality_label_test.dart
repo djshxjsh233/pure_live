@@ -103,7 +103,7 @@ class _LabelController extends GetxController implements LivePlayController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  void updateUI({Object? screenMode, int? refreshKey, bool? isMenuOpen, int? closeTimes, bool? closeTimeFlag}) {}
+  void updateUI({Object? screenMode, int? refreshKey, bool? isMenuOpen}) {}
 
   @override
   void onClose() {

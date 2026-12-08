@@ -4,9 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/common/index.dart';
-import 'package:pure_live/common/services/settings/exit_settings_controller.dart';
 import 'package:pure_live/common/services/settings/window_size_controller.dart';
-import 'package:stop_watch_timer/stop_watch_timer.dart';
 
 class GeneralSettingsPage extends GetView<SettingsService> {
   const GeneralSettingsPage({super.key});
@@ -74,42 +72,6 @@ class GeneralSettingsPage extends GetView<SettingsService> {
               icon: Remix.github_line,
               isLong: true,
             ),
-            context.buildSwitchTile(
-              title: i18n('enable_countdown_close'),
-              subtitle: i18n('enable_countdown_close_subtitle'),
-              value: SettingsService.to.exit.enableAutoShutDownTime,
-              icon: Remix.timer_line,
-            ),
-            Obx(() {
-              final bool isEnabled = SettingsService.to.exit.enableAutoShutDownTime.v;
-              final int configMinutes = SettingsService.to.exit.autoShutDownTime.v;
-
-              return StreamBuilder<int>(
-                key: ValueKey('${isEnabled}_$configMinutes'),
-                stream: SettingsService.to.exit.stopWatchTimer.rawTime,
-                builder: (context, snapshot) {
-                  final int value = snapshot.data ?? 0;
-                  String subtitleText = "";
-
-                  if (!isEnabled || value == 0) {
-                    subtitleText = "$configMinutes ${i18n('minutes')}";
-                  } else {
-                    final displayTime = StopWatchTimer.getDisplayTime(value, hours: true, milliSecond: false);
-                    subtitleText = "${i18n('remaining_time')}: $displayTime";
-                  }
-
-                  return context.buildTile(
-                    iconWidget: AnimatedTimerIcon(enabled: isEnabled, remainingMs: value, totalMinutes: configMinutes),
-
-                    title: i18n('countdown_duration'),
-                    subtitle: subtitleText,
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _showCountdownDurationDialog(context),
-                  );
-                },
-              );
-            }),
-
             if (Platform.isWindows) ...[
               Obx(() {
                 final startup = SettingsService.to.startup;
@@ -260,9 +222,6 @@ class GeneralSettingsPage extends GetView<SettingsService> {
     );
   }
 
-  void _showCountdownDurationDialog(BuildContext context) {
-    showDialog<void>(context: context, builder: (context) => const _CountdownDurationDialog());
-  }
 }
 
 class _WindowSizeDialog extends StatefulWidget {
@@ -412,167 +371,6 @@ class _WindowSizeDialogState extends State<_WindowSizeDialog> {
         hintText: hint,
         border: const OutlineInputBorder(),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
-    );
-  }
-}
-
-class _CountdownDurationDialog extends StatefulWidget {
-  const _CountdownDurationDialog();
-
-  @override
-  State<_CountdownDurationDialog> createState() => _CountdownDurationDialogState();
-}
-
-class _CountdownDurationDialogState extends State<_CountdownDurationDialog> {
-  static const List<int> _minutesOptions = [15, 30, 45, 60, 90, 120, 180];
-  late final TextEditingController _inputController;
-
-  @override
-  void initState() {
-    super.initState();
-    final currentValue = SettingsService.to.exit.autoShutDownTime.v;
-    _inputController = TextEditingController(
-      text: _minutesOptions.contains(currentValue) ? '' : currentValue.toString(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _inputController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: Text(i18n('select_countdown_duration')),
-      content: Container(
-        constraints: const BoxConstraints(maxWidth: 360),
-        width: MediaQuery.sizeOf(context).width,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(i18n('app_exit_timer_explain'), style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 12),
-            Obx(() {
-              final selectedValue = SettingsService.to.exit.autoShutDownTime.v;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _minutesOptions.map<Widget>((minutes) {
-                  final isSelected = selectedValue == minutes;
-                  return ChoiceChip(
-                    label: Text("$minutes ${i18n('minutes')}"),
-                    selected: isSelected,
-                    selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                    labelStyle: TextStyle(
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurface,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
-                    onSelected: (selected) {
-                      if (!selected) return;
-                      SettingsService.to.exit.updateShutDownTime(minutes);
-                      Navigator.of(context).pop();
-                    },
-                  );
-                }).toList(),
-              );
-            }),
-            const SizedBox(height: 20),
-            TextField(
-              controller: _inputController,
-              keyboardType: TextInputType.number,
-              style: AppTextStyles.t14,
-              maxLines: 1,
-              decoration: InputDecoration(
-                labelText: i18n('custom_duration'),
-                suffixText: i18n('minutes'),
-                helperText: i18n('app_exit_timer_custom_hint'),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(i18n('cancel'))),
-        FilledButton(
-          onPressed: () {
-            final parsedValue = int.tryParse(_inputController.text.trim());
-            if (parsedValue == null ||
-                parsedValue < ExitSettingsController.minAutoShutdownMinutes ||
-                parsedValue > ExitSettingsController.maxAutoShutdownMinutes) {
-              ToastUtil.show(i18n('app_exit_timer_custom_hint'));
-              return;
-            }
-            SettingsService.to.exit.updateShutDownTime(parsedValue);
-            Navigator.of(context).pop();
-          },
-          child: Text(i18n('save')),
-        ),
-      ],
-    );
-  }
-}
-
-class AnimatedTimerIcon extends StatelessWidget {
-  final bool enabled;
-  final int remainingMs;
-  final int totalMinutes;
-
-  const AnimatedTimerIcon({super.key, required this.enabled, required this.remainingMs, required this.totalMinutes});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final iconColor = theme.colorScheme.primary;
-
-    double turns = 0.0;
-    if (enabled && totalMinutes > 0 && remainingMs > 0) {
-      final double totalMs = totalMinutes * 60 * 1000;
-      final double passedMs = totalMs - remainingMs;
-      turns = (passedMs / (60 * 1000)) * 60.0;
-    }
-
-    return SizedBox(
-      width: 22,
-      height: 22,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: iconColor, width: 2),
-            ),
-          ),
-          RotationTransition(
-            turns: AlwaysStoppedAnimation(turns),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 2,
-                  height: 7,
-                  decoration: BoxDecoration(color: iconColor, borderRadius: BorderRadius.circular(1)),
-                ),
-                const SizedBox(height: 7),
-              ],
-            ),
-          ),
-          Container(
-            width: 4,
-            height: 4,
-            decoration: BoxDecoration(color: iconColor, shape: BoxShape.circle),
-          ),
-        ],
       ),
     );
   }

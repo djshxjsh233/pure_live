@@ -18,10 +18,8 @@ import 'package:pure_live/modules/live_play/states/player_state.dart';
 import 'package:pure_live/modules/live_play/states/live_play_state.dart';
 import 'package:pure_live/modules/live_play/controllers/player_state.dart';
 import 'package:pure_live/recorder/pages/recorder/recorder_controller.dart';
-import 'package:pure_live/modules/live_play/controllers/timer_controller.dart';
 import 'package:pure_live/modules/live_play/services/room_external_opener.dart';
 import 'package:pure_live/modules/live_play/controllers/player_controller.dart';
-import 'package:pure_live/common/services/settings/app_settings_controller.dart';
 import 'package:pure_live/modules/live_play/controllers/danmaku_controller.dart';
 import 'package:pure_live/modules/live_play/controllers/danmaku_session_host.dart';
 import 'package:pure_live/modules/live_play/widgets/danmaku/danmaku_list_view.dart';
@@ -40,7 +38,6 @@ class LivePlayController extends GetxController
   final String site;
   final LiveRoom room;
 
-  late final TimerController timerController;
   late final DanmakuController danmakuController;
   late final PlayerController playerController;
 
@@ -124,7 +121,7 @@ class LivePlayController extends GetxController
         isCurrentRoomAudioOnly: initialAudioOnly,
         hasUseDefaultResolution: restored?.hasUseDefaultResolution ?? false,
       ),
-      ui: UIState(closeTimes: 60, closeTimeFlag: false),
+      ui: const UIState(),
     );
     // Re-entering from the app floating window continues the same room session.
     // Resetting the timer here extended an existing sleep session and also
@@ -207,7 +204,6 @@ class LivePlayController extends GetxController
   }
 
   void _initControllers() {
-    timerController = Get.put(TimerController(onEnded: _onRoomPlaybackTimerEnded), tag: 'timer-$_controllerTag');
     danmakuController = Get.put(DanmakuController(this), tag: 'danmaku-$_controllerTag');
     playerController = Get.put(PlayerController(this), tag: 'player-$_controllerTag');
 
@@ -457,15 +453,9 @@ class LivePlayController extends GetxController
     );
   }
 
-  void updateUI({VideoMode? screenMode, int? refreshKey, bool? isMenuOpen, int? closeTimes, bool? closeTimeFlag}) {
+  void updateUI({VideoMode? screenMode, int? refreshKey, bool? isMenuOpen}) {
     state.value = state.value.copyWith(
-      ui: state.value.ui.copyWith(
-        screenMode: screenMode,
-        refreshKey: refreshKey,
-        isMenuOpen: isMenuOpen,
-        closeTimes: closeTimes,
-        closeTimeFlag: closeTimeFlag,
-      ),
+      ui: state.value.ui.copyWith(screenMode: screenMode, refreshKey: refreshKey, isMenuOpen: isMenuOpen),
     );
   }
 
@@ -508,13 +498,6 @@ class LivePlayController extends GetxController
     _pendingDanmakuMessages.removeWhere(predicate);
     final next = danmakuMessages.where((message) => !predicate(message)).toList(growable: false);
     if (next.length != danmakuMessages.length) danmakuMessages.assignAll(next);
-  }
-
-  Future<void> _onRoomPlaybackTimerEnded() async {
-    updateUI(closeTimeFlag: false);
-    await GlobalPlayerService.instance.player.pause();
-    await LiveAudioService.stop();
-    ToastUtil.show(i18n('room_playback_timer_finished'));
   }
 
   @override
@@ -633,29 +616,6 @@ class LivePlayController extends GetxController
   @override
   void clearRenderedDanmaku() {
     state.value.player.videoController?.clearDanmaku();
-  }
-
-  void updateTimerFlag(bool flag) {
-    updateUI(closeTimeFlag: flag);
-    timerController.toggleTimer(flag, state.value.ui.closeTimes);
-  }
-
-  void updateTimerTimes(int times) {
-    updateUI(closeTimes: times);
-    if (state.value.ui.closeTimeFlag) {
-      timerController.toggleTimer(true, times);
-    }
-  }
-
-  /// Commits the timer editor draft as one state/timer transaction.
-  ///
-  /// Applying duration and enabled state through the two legacy setters can
-  /// restart an existing timer twice, while changing the switch inside a
-  /// dialog used to mutate the live session even when the user cancelled.
-  void applyRoomPlaybackTimer({required bool enabled, required int minutes}) {
-    final normalizedMinutes = minutes.clamp(1, AppSettingsController.maxSleepMinutes).toInt();
-    updateUI(closeTimes: normalizedMinutes, closeTimeFlag: enabled);
-    timerController.toggleTimer(enabled, normalizedMinutes);
   }
 
   Future<LiveRoom> onInitPlayerState({
@@ -997,7 +957,6 @@ class LivePlayController extends GetxController
   void _releaseChildControllers() {
     if (_childControllersReleased) return;
     _childControllersReleased = true;
-    Get.delete<TimerController>(tag: 'timer-$_controllerTag', force: true);
     Get.delete<DanmakuController>(tag: 'danmaku-$_controllerTag', force: true);
     Get.delete<PlayerController>(tag: 'player-$_controllerTag', force: true);
   }

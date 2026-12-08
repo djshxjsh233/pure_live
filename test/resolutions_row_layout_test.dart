@@ -62,7 +62,7 @@ class _Host extends GetxController implements LivePlayController {
   }
 
   @override
-  void updateUI({Object? screenMode, int? refreshKey, bool? isMenuOpen, int? closeTimes, bool? closeTimeFlag}) {}
+  void updateUI({Object? screenMode, int? refreshKey, bool? isMenuOpen}) {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

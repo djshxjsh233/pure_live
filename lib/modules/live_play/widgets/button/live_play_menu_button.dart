@@ -7,7 +7,7 @@ import 'package:pure_live/common/index.dart';
 import 'package:pure_live/common/utils/live_url_tool.dart';
 import 'package:pure_live/common/utils/share_command_handler.dart';
 import 'package:pure_live/modules/live_play/dialogs/play_other.dart';
-import 'package:pure_live/modules/live_play/dialogs/room_timer_dialog.dart';
+import 'package:pure_live/modules/live_play/dialogs/app_exit_timer_dialog.dart';
 import 'package:pure_live/common/utils/windows_multi_instance_launcher.dart';
 import 'package:pure_live/modules/live_play/dialogs/room_volume_dialog.dart';
 import 'package:pure_live/modules/live_play/controllers/live_play_controller.dart';
@@ -54,7 +54,7 @@ class LivePlayMenuButton extends StatelessWidget {
         break;
 
       case 3:
-        _showTimer(context);
+        AppExitTimerDialog.show(context: context);
         break;
 
       case 4:
@@ -106,10 +106,6 @@ class LivePlayMenuButton extends StatelessWidget {
           detail != null &&
           (controller.state.value.room.detail?.hasSameIdentity(detail) ?? false),
     );
-  }
-
-  void _showTimer(BuildContext context) {
-    RoomTimerDialog.show(context: context, controller: controller);
   }
 
   void _showVolume(BuildContext context) {

@@ -11,22 +11,12 @@ class UIState {
   final VideoMode screenMode;
   final int refreshKey;
   final bool isMenuOpen;
-  final int closeTimes;
-  final bool closeTimeFlag;
-  const UIState({
-    this.screenMode = VideoMode.normal,
-    this.refreshKey = 0,
-    this.isMenuOpen = false,
-    this.closeTimes = 240,
-    this.closeTimeFlag = false,
-  });
-  UIState copyWith({VideoMode? screenMode, int? refreshKey, bool? isMenuOpen, int? closeTimes, bool? closeTimeFlag}) {
+  const UIState({this.screenMode = VideoMode.normal, this.refreshKey = 0, this.isMenuOpen = false});
+  UIState copyWith({VideoMode? screenMode, int? refreshKey, bool? isMenuOpen}) {
     return UIState(
       screenMode: screenMode ?? this.screenMode,
       refreshKey: refreshKey ?? this.refreshKey,
       isMenuOpen: isMenuOpen ?? this.isMenuOpen,
-      closeTimes: closeTimes ?? this.closeTimes,
-      closeTimeFlag: closeTimeFlag ?? this.closeTimeFlag,
     );
   }
 
@@ -36,8 +26,6 @@ class UIState {
         '  screenMode: $screenMode,\n'
         '  refreshKey: $refreshKey,\n'
         '  isMenuOpen: $isMenuOpen,\n'
-        '  closeTimes: $closeTimes,\n'
-        '  closeTimeFlag: $closeTimeFlag,\n'
         ')';
   }
 
@@ -47,11 +35,9 @@ class UIState {
     return other is UIState &&
         other.screenMode == screenMode &&
         other.refreshKey == refreshKey &&
-        other.isMenuOpen == isMenuOpen &&
-        other.closeTimes == closeTimes &&
-        other.closeTimeFlag == closeTimeFlag;
+        other.isMenuOpen == isMenuOpen;
   }
 
   @override
-  int get hashCode => Object.hash(screenMode, refreshKey, isMenuOpen, closeTimes, closeTimeFlag);
+  int get hashCode => Object.hash(screenMode, refreshKey, isMenuOpen);
 }
