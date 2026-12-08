@@ -32,6 +32,7 @@ class ExitSettingsController extends GetxController {
   bool? _appliedTimerEnabled;
   int? _appliedTimerMinutes;
   int _timerRestartCount = 0;
+  bool _closed = false;
 
   @visibleForTesting
   int get timerRestartCount => _timerRestartCount;
@@ -91,6 +92,9 @@ class ExitSettingsController extends GetxController {
   }
 
   void restartShutdownTimer({bool force = false}) {
+    // A debounced write can land after onClose disposed the stopwatch; touching
+    // it then throws "Cannot add new events after calling close".
+    if (_closed) return;
     final normalizedMinutes = normalizeAutoShutdownMinutes(autoShutDownTime.v);
     if (normalizedMinutes != autoShutDownTime.v) {
       autoShutDownTime.v = normalizedMinutes;
@@ -111,6 +115,7 @@ class ExitSettingsController extends GetxController {
   }
 
   void stopShutdownTimer() {
+    if (_closed) return;
     if (_appliedTimerEnabled == false && !_stopWatchTimer.isRunning) return;
     _appliedTimerEnabled = false;
     _appliedTimerMinutes = normalizeAutoShutdownMinutes(autoShutDownTime.v);
@@ -175,6 +180,9 @@ class ExitSettingsController extends GetxController {
 
   @override
   void onClose() {
+    _closed = true;
+    // Worker.dispose() only cancels the stream subscription; the pending
+    // debounce timer keeps running and would fire against a disposed stopwatch.
     for (final worker in _workers) {
       worker.dispose();
     }

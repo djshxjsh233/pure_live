@@ -103,12 +103,19 @@ for path in [new_dialog, 'lib/modules/live_play/widgets/button/live_play_menu_bu
     missing = sorted(k for k in keys if k not in en)
     ok(not missing, '%s i18n keys resolve (%s)' % (os.path.basename(path), missing))
 
+# 8b. the exit controller must survive a debounce that fires after dispose
+exitctl = open(os.path.join(ROOT, 'lib/common/services/settings/exit_settings_controller.dart')).read()
+ok('bool _closed = false;' in exitctl, 'exit controller tracks its closed state')
+ok(exitctl.count('if (_closed) return;') >= 2, 'restart/stop both short-circuit once closed')
+ok('_closed = true;' in exitctl.split('void onClose()')[1][:200], 'onClose marks the controller closed first')
+
 # 9. balance check on edited Dart files
 for path in [
     new_dialog,
     'lib/modules/live_play/controllers/live_play_controller.dart',
     'lib/modules/live_play/states/ui_state.dart',
     'lib/modules/settings/pages/general_settings_page.dart',
+    'lib/common/services/settings/exit_settings_controller.dart',
     'lib/modules/live_play/widgets/button/live_play_menu_button.dart',
     'test/app_exit_timer_dialog_test.dart',
     'test/general_settings_refresh_rate_dialog_layout_test.dart',

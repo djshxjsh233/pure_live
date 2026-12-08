@@ -50,6 +50,17 @@ void main() {
     await hiveDirectory.delete(recursive: true);
   });
 
+  testWidgets('a debounced write that lands after dispose does not touch the stopwatch', (tester) async {
+    // The controller persists through 500 ms debounce workers. Disposing while
+    // one is queued used to reach the disposed StopWatchTimer and throw
+    // "Cannot add new events after calling close" outside any test frame.
+    exitSettings.autoShutDownTime.v = 42;
+    Get.delete<ExitSettingsController>(force: true);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('cancel leaves the exit timer configuration untouched', (tester) async {
     exitSettings.changeShutDownConfig(60, false);
     final restarts = exitSettings.timerRestartCount;
