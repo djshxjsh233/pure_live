@@ -109,6 +109,12 @@ ok('bool _closed = false;' in exitctl, 'exit controller tracks its closed state'
 ok(exitctl.count('if (_closed) return;') >= 2, 'restart/stop both short-circuit once closed')
 ok('_closed = true;' in exitctl.split('void onClose()')[1][:200], 'onClose marks the controller closed first')
 
+# 8c. Rx `.v` is a hive_rx extension; test files must use `.value`
+for path in ['test/app_exit_timer_dialog_test.dart']:
+    body = open(os.path.join(ROOT, path)).read()
+    bad = re.findall(r'\.v\b(?!alue)', body)
+    ok(not bad, '%s uses .value instead of the hive_rx .v extension' % os.path.basename(path))
+
 # 9. balance check on edited Dart files
 for path in [
     new_dialog,

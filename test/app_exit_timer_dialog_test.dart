@@ -54,7 +54,7 @@ void main() {
     // The controller persists through 500 ms debounce workers. Disposing while
     // one is queued used to reach the disposed StopWatchTimer and throw
     // "Cannot add new events after calling close" outside any test frame.
-    exitSettings.autoShutDownTime.v = 42;
+    exitSettings.autoShutDownTime.value = 42;
     Get.delete<ExitSettingsController>(force: true);
     await tester.pump(const Duration(seconds: 1));
 
