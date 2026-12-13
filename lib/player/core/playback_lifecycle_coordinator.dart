@@ -62,6 +62,7 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
   bool _started = false;
   bool _disposed = false;
   bool _hiddenApplied = false;
+  bool _surfaceMayBeStale = false;
   Timer? _hiddenPauseTimer;
   int _hiddenPauseRevision = 0;
 
@@ -105,11 +106,18 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
         await _enterResumedState();
         return;
       case AppLifecycleState.inactive:
+        // Notification shade, PiP/floating-window transitions and other
+        // partial occlusions only report inactive, yet Android can still
+        // replace the presentation surface underneath a legacy
+        // SurfaceTexture engine. Remember it so the next resume restores
+        // the video output even though playback never paused.
+        _surfaceMayBeStale = true;
         return;
     }
   }
 
   Future<void> _enterHiddenState() async {
+    _surfaceMayBeStale = true;
     if (_hiddenApplied) return;
     _hiddenApplied = true;
 
@@ -157,9 +165,11 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
     final token = _pendingPause;
     _pendingPause = null;
     _hiddenApplied = false;
+    final surfaceMayBeStale = _surfaceMayBeStale;
+    _surfaceMayBeStale = false;
     if (token != null) {
       await _resumeFromLifecycle(token);
-    } else {
+    } else if (surfaceMayBeStale) {
       // Short background stays (< hiddenPauseDelay) never create a pause
       // token, but Android may still have replaced the presentation surface.
       // Legacy SurfaceTexture engines (fvp/mdk) get no surface callback, so

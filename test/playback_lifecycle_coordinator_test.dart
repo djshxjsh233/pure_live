@@ -119,6 +119,23 @@ void main() {
     await coordinator.dispose();
   });
 
+  test('an inactive occlusion still restores the video output', () async {
+    var restores = 0;
+    final coordinator = _coordinator(
+      pause: () async => (sessionId: 7, intentRevision: 0),
+      restoreVideoOutput: () async => restores++,
+    );
+
+    await coordinator.handleState(AppLifecycleState.inactive);
+    await coordinator.handleState(AppLifecycleState.resumed);
+    expect(restores, 1);
+
+    // A resume with no preceding occlusion must not restore again.
+    await coordinator.handleState(AppLifecycleState.resumed);
+    expect(restores, 1);
+    await coordinator.dispose();
+  });
+
   test('a persistent hidden state still pauses after the coalescing window', () async {
     var pauses = 0;
     final coordinator = _coordinator(

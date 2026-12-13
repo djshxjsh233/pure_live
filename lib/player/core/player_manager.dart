@@ -616,11 +616,20 @@ class PlayerManager {
   /// black video with live audio and only recovers by restarting the process.
   /// A failure inside the adapter is surfaced as a texture error instead, which
   /// routes the room through the normal source/engine recovery pipeline.
-  /// Foreground restore for stays too short to create a lifecycle pause.
+  /// Foreground restore for stays too short to create a lifecycle pause,
+  /// and for partial occlusions (notification shade, PiP/floating window)
+  /// that only report inactive. Texture-only restore proved unreliable on
+  /// device for fvp: the picture stayed black with live audio/danmaku and
+  /// no frame-progress signal exists to catch it. Replacing the player is
+  /// the state that recovers, so recreate it and reopen the current source.
   Future<void> restoreVideoOutputAfterForeground() async {
     final player = _currentPlayer;
     if (player == null || player.engine != PlayerEngine.fvp) return;
-    _restoreVideoOutputAfterForeground(player);
+    if (_disposed || _isClosing || _runtimeAudioOnly || !_videoPresentationVisible) return;
+    if (!_playbackRequested && !player.isPlayingNow) return;
+    await _enqueuePlayerLifecycle(
+      () => _switchEngineInternal(player.engine, isManual: true, forceRecreate: true, openCurrentSource: true),
+    );
   }
 
   void _restoreVideoOutputAfterForeground(UnifiedPlayer player) {
