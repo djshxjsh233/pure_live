@@ -309,7 +309,11 @@ class PlayerManager {
     // FVP's native renderer keeps writing into the surface Android dropped while
     // the app was hidden and its live stream does not come back either, so only a
     // fresh player restores the room. Short app switches stay untouched.
-    this.fvpBackgroundRecreateAfter = const Duration(seconds: 5),
+    // Zero: any real background stay that created a pause token recreates the
+    // fvp player on return. Texture-only restore proved unreliable on device
+    // (black picture, live audio/danmaku), and fvp has no frame-progress
+    // signal for the stall watchdog to catch it afterwards.
+    this.fvpBackgroundRecreateAfter = Duration.zero,
     this.idlePlayerReleaseDelay = const Duration(seconds: 45),
     this.windowsHuyaProactiveRefreshInterval = const Duration(seconds: 40),
     // media_kit's screenshot path temporarily detaches the Android hardware
