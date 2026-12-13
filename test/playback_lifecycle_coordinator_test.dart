@@ -104,6 +104,21 @@ void main() {
     await coordinator.dispose();
   });
 
+  test('a short background stay still restores the video output', () async {
+    var restores = 0;
+    final coordinator = _coordinator(
+      hiddenPauseDelay: const Duration(milliseconds: 20),
+      pause: () async => (sessionId: 4, intentRevision: 1),
+      restoreVideoOutput: () async => restores++,
+    );
+
+    await coordinator.handleState(AppLifecycleState.hidden);
+    await coordinator.handleState(AppLifecycleState.resumed);
+
+    expect(restores, 1);
+    await coordinator.dispose();
+  });
+
   test('a persistent hidden state still pauses after the coalescing window', () async {
     var pauses = 0;
     final coordinator = _coordinator(
@@ -180,6 +195,7 @@ PlaybackLifecycleCoordinator _coordinator({
   bool sleepSessionActive = false,
   Future<void> Function()? commitPowerSaving,
   Future<void> Function()? prepareVideoRestore,
+  Future<void> Function()? restoreVideoOutput,
   Duration hiddenPauseDelay = Duration.zero,
 }) {
   return PlaybackLifecycleCoordinator(
@@ -190,6 +206,7 @@ PlaybackLifecycleCoordinator _coordinator({
     isSleepSessionActive: () => sleepSessionActive,
     commitAudioOnlyPowerSaving: commitPowerSaving ?? () async {},
     prepareAudioOnlyVideoRestore: prepareVideoRestore ?? () async {},
+    restoreVideoOutputAfterForeground: restoreVideoOutput,
     hiddenPauseDelay: hiddenPauseDelay,
   );
 }

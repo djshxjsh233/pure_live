@@ -31,6 +31,7 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
     required bool Function() isSleepSessionActive,
     required Future<void> Function() commitAudioOnlyPowerSaving,
     required Future<void> Function() prepareAudioOnlyVideoRestore,
+    Future<void> Function()? restoreVideoOutputAfterForeground,
     this.hiddenPauseDelay = const Duration(milliseconds: 1500),
   }) : _pauseForLifecycle = pauseForLifecycle,
        _resumeFromLifecycle = resumeFromLifecycle,
@@ -38,7 +39,8 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
        _isAudioOnly = isAudioOnly,
        _isSleepSessionActive = isSleepSessionActive,
        _commitAudioOnlyPowerSaving = commitAudioOnlyPowerSaving,
-       _prepareAudioOnlyVideoRestore = prepareAudioOnlyVideoRestore;
+       _prepareAudioOnlyVideoRestore = prepareAudioOnlyVideoRestore,
+       _restoreVideoOutputAfterForeground = restoreVideoOutputAfterForeground;
 
   /// Coalesces the short hidden/paused pair emitted by Android while changing
   /// orientation, entering picture-in-picture or replacing a platform Surface.
@@ -53,6 +55,7 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
   final bool Function() _isSleepSessionActive;
   final Future<void> Function() _commitAudioOnlyPowerSaving;
   final Future<void> Function() _prepareAudioOnlyVideoRestore;
+  final Future<void> Function()? _restoreVideoOutputAfterForeground;
 
   Future<void> _transitionQueue = Future<void>.value();
   PlaybackLifecyclePauseToken? _pendingPause;
@@ -156,6 +159,13 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
     _hiddenApplied = false;
     if (token != null) {
       await _resumeFromLifecycle(token);
+    } else {
+      // Short background stays (< hiddenPauseDelay) never create a pause
+      // token, but Android may still have replaced the presentation surface.
+      // Legacy SurfaceTexture engines (fvp/mdk) get no surface callback, so
+      // without this restore they keep rendering into the abandoned queue:
+      // black picture, live audio, danmaku still connected.
+      await _restoreVideoOutputAfterForeground?.call();
     }
   }
 

@@ -80,6 +80,7 @@ class GlobalPlayerService {
       isSleepSessionActive: () => LiveAudioService.isSleepSessionActive,
       commitAudioOnlyPowerSaving: playerManager.commitAudioOnlyPowerSaving,
       prepareAudioOnlyVideoRestore: playerManager.prepareAudioOnlyVideoRestore,
+      restoreVideoOutputAfterForeground: playerManager.restoreVideoOutputAfterForeground,
     )..start();
     _initialized = true;
     log("GlobalPlayerService: Ready for lazy player initialization.", name: "GlobalPlayerService");

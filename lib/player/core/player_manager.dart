@@ -612,6 +612,13 @@ class PlayerManager {
   /// black video with live audio and only recovers by restarting the process.
   /// A failure inside the adapter is surfaced as a texture error instead, which
   /// routes the room through the normal source/engine recovery pipeline.
+  /// Foreground restore for stays too short to create a lifecycle pause.
+  Future<void> restoreVideoOutputAfterForeground() async {
+    final player = _currentPlayer;
+    if (player == null || player.engine != PlayerEngine.fvp) return;
+    _restoreVideoOutputAfterForeground(player);
+  }
+
   void _restoreVideoOutputAfterForeground(UnifiedPlayer player) {
     if (player is! VideoOutputRestorablePlayer) return;
     if (_disposed || _isClosing || _runtimeAudioOnly || !_videoPresentationVisible) return;
