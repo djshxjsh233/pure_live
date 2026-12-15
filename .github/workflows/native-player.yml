@@ -117,11 +117,21 @@ jobs:
             adb shell input tap 845 200
             sleep 10
             adb exec-out screencap -p > evidence/05-popular-douyin.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/05b-douyin-room.png
+            adb shell input keyevent 4
+            sleep 3
             adb shell input swipe 900 200 250 200 300
             sleep 2
             adb shell input tap 775 200
             sleep 10
             adb exec-out screencap -p > evidence/06-popular-kuaishou.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/06b-kuaishou-room.png
+            adb shell input keyevent 4
+            sleep 3
             adb shell input swipe 250 200 900 200 300
             sleep 2
             adb shell input tap 285 200
@@ -129,12 +139,21 @@ jobs:
             adb exec-out screencap -p > evidence/07-back-bilibili.png
             adb shell input tap 270 650
             sleep 20
-            adb exec-out screencap -p > evidence/08-room-playing.png
+            adb exec-out screencap -p > evidence/08-room-playing-0s.png
+            sleep 60
+            adb exec-out screencap -p > evidence/08-room-playing-60s.png
+            sleep 60
+            adb exec-out screencap -p > evidence/08-room-playing-120s.png
+            sleep 60
+            adb exec-out screencap -p > evidence/08-room-playing-180s.png
             adb shell input keyevent 3
             sleep 5
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 8
             adb exec-out screencap -p > evidence/09-after-background.png
+            adb shell input keyevent 4
+            sleep 4
+            adb exec-out screencap -p > evidence/10-back-to-list.png
             adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
             adb logcat -d > evidence/logcat.txt
             grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
