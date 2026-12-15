@@ -16,7 +16,6 @@ void main() {
         expect(label, isNot('site_$id'));
       }
       expect(labels['site_bilibili'], isNotEmpty);
-      expect(labels['recorder_input_integrity_failed'], isA<String>());
     }
   });
   test('validates live-room route platform ids without constructing a site', () {

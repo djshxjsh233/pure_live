@@ -3504,12 +3504,12 @@ void main() {
 
   test('a source change replaces the player when the adapter cannot reuse it', () async {
     final room = LiveRoom(roomId: 'fvp-line', platform: 'test');
-    Future<List<_RecoveryFakePlayer>> runSwitch(PlayerEngine engine) async {
+    Future<List<_RecoveryFakePlayer>> runSwitch(PlayerEngine engine, {bool supportsReuse = true}) async {
       final created = <_RecoveryFakePlayer>[];
       final manager = _manager(
-        {engine: _RecoveryFakePlayer(engine, (_) => null)},
+        {engine: _RecoveryFakePlayer(engine, (_) => null, supportsReuse: supportsReuse)},
         playerCreator: (requested) {
-          final player = _RecoveryFakePlayer(requested, (_) => null);
+          final player = _RecoveryFakePlayer(requested, (_) => null, supportsReuse: supportsReuse);
           created.add(player);
           return player;
         },
@@ -3534,9 +3534,9 @@ void main() {
       }
     }
 
-    // mdk only renders the first source of a player instance, so the line switch
-    // has to run on a fresh player.
-    final fvp = await runSwitch(PlayerEngine.media3);
+    // An adapter that cannot open another source in place (the removed fvp
+    // engine behaved this way) forces the line switch onto a fresh player.
+    final fvp = await runSwitch(PlayerEngine.media3, supportsReuse: false);
     expect(fvp, hasLength(2));
     expect(fvp.first.openedUrls, <String>['https://cdn.example/line-1.flv']);
     expect(fvp.last.openedUrls, <String>['https://cdn.example/line-2.flv']);
@@ -3547,21 +3547,21 @@ void main() {
     expect(mediaKit.single.openedUrls, <String>['https://cdn.example/line-1.flv', 'https://cdn.example/line-2.flv']);
   });
 
-  test('a long background stay replaces the FVP player instead of resuming it', () async {
-    final room = LiveRoom(roomId: 'fvp-resume', platform: 'test');
+  test('a long background stay resumes the Media3 player in place', () async {
+    final room = LiveRoom(roomId: 'media3-resume', platform: 'test');
     final replacements = <_RecoveryFakePlayer>[];
-    final fvp = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
+    final media3 = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
     var creates = 0;
     final manager = _manager(
-      {PlayerEngine.media3: fvp, PlayerEngine.mediaKit: mediaKit},
+      {PlayerEngine.media3: media3, PlayerEngine.mediaKit: mediaKit},
       playerCreator: (engine) {
-        if (creates++ == 0) return fvp;
+        if (creates++ == 0) return media3;
         final replacement = _RecoveryFakePlayer(engine, (_) => null);
         replacements.add(replacement);
         return replacement;
       },
-          )..configureDefaultEngine(PlayerEngine.media3);
+    )..configureDefaultEngine(PlayerEngine.media3);
     final coordinator = PlaybackLifecycleCoordinator(
       pauseForLifecycle: manager.pauseForLifecycle,
       resumeFromLifecycle: manager.resumeFromLifecycle,
@@ -3574,24 +3574,24 @@ void main() {
     );
     try {
       await manager.play(
-        'https://cdn.example/fvp.flv',
-        const <String>['https://cdn.example/fvp.flv'],
+        'https://cdn.example/media3.flv',
+        const <String>['https://cdn.example/media3.flv'],
         const <String, String>{},
         room: room,
       );
-      expect(fvp.openedUrls, <String>['https://cdn.example/fvp.flv']);
+      expect(media3.openedUrls, <String>['https://cdn.example/media3.flv']);
 
       await coordinator.handleState(AppLifecycleState.hidden);
       await coordinator.handleState(AppLifecycleState.resumed);
-      // FVP cannot survive a background stay, so the room must come back on a
-      // fresh player - the only state that renders on device - with the source
-      // reopened rather than resumed.
+      // Media3 renders through a real SurfaceView, so unlike the removed fvp
+      // engine it survives a background stay: the same player resumes and the
+      // source is not reopened.
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      expect(replacements, hasLength(1));
-      expect(replacements.single.engine, PlayerEngine.media3);
-      expect(replacements.single.openedUrls, <String>['https://cdn.example/fvp.flv']);
-      expect(manager.currentPlayer, same(replacements.single));
+      expect(replacements, isEmpty);
+      expect(manager.currentPlayer, same(media3));
+      expect(media3.openedUrls, <String>['https://cdn.example/media3.flv']);
+      expect(media3.playCalls, greaterThan(0));
     } finally {
       await coordinator.dispose();
       await manager.dispose();
@@ -3734,6 +3734,7 @@ class _RecoveryFakePlayer
     this.unmuteBarrier,
     this.emittedWidth,
     this.emittedHeight,
+    this.supportsReuse = true,
   });
 
   @override
@@ -3751,6 +3752,7 @@ class _RecoveryFakePlayer
   int unmuteCalls = 0;
   int? emittedWidth;
   int? emittedHeight;
+  final bool supportsReuse;
   final List<String> openedUrls = <String>[];
   final StreamController<PlayerState> _state = StreamController<PlayerState>.broadcast(sync: true);
   final StreamController<bool> _playing = StreamController<bool>.broadcast(sync: true);
@@ -3767,9 +3769,11 @@ class _RecoveryFakePlayer
   final List<bool> audioOutputSuppressionWrites = <bool>[];
   bool audioOutputWasSuppressedBeforeInit = false;
 
-  /// Mirrors the adapters: only fvp refuses to open another source in place.
+  /// Mirrors the shipped adapters: Media3 and media_kit both open another
+  /// source in place. Tests for the manager's non-reuse path opt out
+  /// explicitly via [supportsReuse].
   @override
-  bool get supportsSourceReuse => engine != PlayerEngine.mediaKit;
+  bool get supportsSourceReuse => supportsReuse;
 
   @override
   void setAudioOutputSuppressed(bool suppressed) {

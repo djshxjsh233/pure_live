@@ -31,82 +31,18 @@ void main() {
     expect(source, isNot(contains('deletedGlobalObjectRefs')));
   });
 
-  test('vendored fvp renderer obtains its Surface through the producer API', () {
-    final source = File(
-      'third_party/fvp/android/src/main/java/com/mediadevkit/fvp/FvpPlugin.java',
+  test('media3 renders through a native SurfaceView PlatformView', () {
+    final plugin = File(
+      'android/app/src/main/kotlin/com/mystyle/purelive/NativeMedia3PlayerPlugin.kt',
     ).readAsStringSync();
+    final adapter = File('lib/player/adapters/media3_adapter.dart').readAsStringSync();
 
-    // The legacy SurfaceTexture entry point registers no surface callback, so a
-    // background/foreground cycle left the renderer writing into an abandoned
-    // buffer queue: black video, live audio, and no recovery short of restarting
-    // the process. Selecting the API from the `EnableImpeller` manifest flag was
-    // wrong because Flutter 3.29+ enables Impeller by default, so an absent flag
-    // means "engine default" rather than "Skia".
-    expect(source, isNot(contains('getBoolean("io.flutter.embedding.android.EnableImpeller"')));
-    expect(source, contains('texRegistry.createSurfaceProducer()'));
-    expect(source, contains('sp.setCallback('));
-    expect(source, contains('public void onSurfaceAvailable()'));
-    expect(source, contains('nativeSetSurface(handle, texId, newSurface, width, height, tunnel)'));
-    expect(source, contains('public void onSurfaceCleanup()'));
-    // The entry still owns engine resources after cleanup; dropping it here
-    // leaked one ImageReader per background/foreground cycle.
-    expect(source, isNot(contains('textures.remove(texId);')));
-  });
-
-  test('the vendored mdk player republishes the video size after a source switch', () {
-    final player = File('third_party/fvp/lib/src/player.dart').readAsStringSync();
-    final adapter = File('lib/player/adapters/fvp_adapter.dart').readAsStringSync();
-
-    // updateTexture() resolves the size from _videoSize. A source switch used to
-    // leave that future completed with null - the previous media unloaded before
-    // the next one loaded, and the "already completed" guard then refused to
-    // publish the new size - so no texture was ever created. Every source after
-    // the first, including a quality or line switch inside the same room, played
-    // audio with a black picture.
-    expect(player, contains('_videoSize = Completer<ui.Size?>();'));
-    expect(player, isNot(contains('// loading=>loaded, then frame decoded')));
-    // The adapter re-reads the current size before it restarts a live stream.
-    expect(adapter, contains('Future<Size?> _readTextureSize('));
-    expect(adapter, contains('size = await _readTextureSize(player);'));
-  });
-
-  test('an adapter that cannot reuse its source is released with the room', () {
-    final adapter = File('lib/player/adapters/fvp_adapter.dart').readAsStringSync();
-    final manager = File('lib/player/core/player_manager.dart').readAsStringSync();
-    final player = File('third_party/fvp/lib/src/player.dart').readAsStringSync();
-
-    // mdk only renders the first source opened on a player instance: a second
-    // open keeps the audio and leaves the picture black, so the room must not
-    // hand its player to the next one. The behavioural path cannot be unit
-    // tested here (the harness cannot complete a close), so the contract is
-    // asserted directly instead.
-    expect(adapter, contains('SourceReuseAwarePlayer'));
-    expect(adapter, contains('bool get supportsSourceReuse => false;'));
-    expect(manager, contains('SourceReuseAwarePlayer'));
-    expect(manager, contains('reuseBlocked'));
-    // Creating the next player while the previous teardown still runs leaves it
-    // without a working video output, so the teardown has to be awaitable.
-    expect(player, contains('Future<void> dispose() async'));
-    // The teardown is captured, published so the next player creation can wait
-    // for it, and only then awaited with a bound: a teardown that outlives the
-    // bound has to stay visible instead of being dropped.
-    expect(adapter, contains('final teardown = player.dispose();'));
-    expect(adapter, contains('await teardown.timeout('));
-    expect(adapter, contains('static Future<void>? _pendingTeardown;'));
-    expect(adapter, contains('static Future<void> awaitPendingTeardown() async'));
-    expect(manager, contains('await FvpAdapter.awaitPendingTeardown();'));
-  });
-
-  test('fvp adapter re-asserts its video output after the app is foregrounded', () {
-    final adapter = File('lib/player/adapters/fvp_adapter.dart').readAsStringSync();
-
-    expect(adapter, contains('VideoOutputRestorablePlayer'));
-    expect(adapter, contains('Future<void> restoreVideoOutput()'));
-    // An unbounded attach never produced a texture for a stalled source.
-    expect(adapter, contains('_textureAttachTimeout'));
-    expect(adapter, isNot(contains('final size = await player.textureSize;')));
-
-    final manager = File('lib/player/core/player_manager.dart').readAsStringSync();
-    expect(manager, contains('_restoreVideoOutputAfterForeground'));
+    // Media3 replaced the removed fvp engine precisely because its picture
+    // goes through a real SurfaceView instead of a Flutter texture: a
+    // background/foreground cycle or partial occlusion cannot strand it on
+    // an abandoned buffer queue. Assert that wiring stays in place.
+    expect(plugin, contains('PlayerView'));
+    expect(plugin, contains('SurfaceView'));
+    expect(adapter, contains('AndroidView'));
   });
 }

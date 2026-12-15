@@ -104,7 +104,8 @@ void main() {
           'savedMenuIds': ['record', 'unknown', 'record', 'areas'],
         },
       });
-      expect(config['savedMenuIds'], ['record', 'areas']);
+      // 'record' was removed with the recording feature, so migration drops it.
+      expect(config['savedMenuIds'], ['areas']);
     });
   });
 }
