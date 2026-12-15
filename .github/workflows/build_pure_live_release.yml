@@ -34,7 +34,7 @@ on:
         type: boolean
         default: false
       create_release:
-        description: Create a GitHub Release and update releases.json
+        description: Create a GitHub Release
         required: true
         type: boolean
         default: false
@@ -148,11 +148,6 @@ jobs:
             --release \
             --split-per-abi \
             --dart-define=PURELIVE_BUILD_SOURCE=github-manual
-      - name: Verify Android FFmpeg native bundle
-        run: |
-          python3 tool/verify_ffmpeg_native.py android build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --abi arm64-v8a
-          python3 tool/verify_ffmpeg_native.py android build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --abi armeabi-v7a
-          python3 tool/verify_ffmpeg_native.py android build/app/outputs/flutter-apk/app-x86_64-release.apk --abi x86_64
       - name: Get version
         id: version
         shell: bash
@@ -309,9 +304,6 @@ jobs:
           fastforge package `
             --platform windows `
             --targets exe,msix
-      - name: Verify Windows FFmpeg native bundle
-        shell: pwsh
-        run: python tool/verify_ffmpeg_native.py windows build/windows/x64/runner/Release/libffmpegkit.dll
       - name: Locate Windows release bundle
         id: bundle
         shell: pwsh
@@ -475,10 +467,6 @@ jobs:
           flutter build linux \
             --release \
             --dart-define=PURELIVE_BUILD_SOURCE=github-manual
-      - name: Verify Linux FFmpeg native bundle
-        run: |
-          python3 tool/verify_ffmpeg_native.py linux build/linux/x64/release/bundle --stage-linux
-          find build/linux/x64/release/bundle -type f -iname '*ffmpeg*' -print
       - name: Get version
         id: version
         shell: bash
@@ -573,7 +561,6 @@ jobs:
             exit 1
           fi
           lipo -info "$executable"
-          python3 tool/verify_ffmpeg_native.py macos "$app_path"
       - name: Archive macOS application
         if: ${{ (github.event_name == 'push' && startsWith(github.ref_name, 'stage-macos-')) || inputs.build_macos }}
         shell: bash
@@ -628,13 +615,6 @@ jobs:
             exit 1
           fi
           echo "app_path=$app_path" >> "$GITHUB_OUTPUT"
-      - name: Verify iOS FFmpeg runtime
-        if: ${{ github.event_name == 'push' || inputs.build_ios }}
-        run: |
-          binary="${{ steps.ios_app.outputs.app_path }}/Frameworks/ffmpegkit.framework/ffmpegkit"
-          file "$binary"
-          lipo -info "$binary"
-          python3 tool/verify_ffmpeg_native.py ios "${{ steps.ios_app.outputs.app_path }}"
       - name: Archive unsigned iOS application
         if: ${{ github.event_name == 'push' || inputs.build_ios }}
         shell: bash
@@ -779,11 +759,6 @@ jobs:
           fi
           cd "$(dirname "$checksum_file")"
           sha256sum --check "$(basename "$checksum_file")"
-      - name: Read version description
-        id: version
-        uses: juliangruber/read-file-action@271ff311a4947af354c6abcd696a306553b9ec18 # v1
-        with:
-          path: assets/version.json
       - name: Generate BUILD_METADATA.json
         shell: bash
         env:
@@ -843,7 +818,7 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_DESCRIPTION: ${{ fromJson(steps.version.outputs.content).version_desc }}
+          RELEASE_DESCRIPTION: Media3 原生内核 + mpv 兜底；移除 ijk/exo/fvp、录制与上游更新推送；瘦身。
         run: |
           set -euo pipefail
           cat << EOF > release_body.txt
@@ -862,7 +837,7 @@ jobs:
           - Universal：Apple Silicon + Intel
           - ZIP / DMG
           ### 📱 Android 版
-          - Android 8.0+（API 26，FFmpegKit 录制依赖要求）
+          - Android 8.0+（API 26）
           - ARM64-v8a
           - ARMv7
           - x86_64
@@ -894,91 +869,3 @@ jobs:
           files: |
             artifacts/**/*
             BUILD_METADATA.json
-  update-json:
-    timeout-minutes: 15
-    name: Update releases.json
-    if: ${{ always() && inputs.create_release && needs.publish-release.result == 'success' }}
-    needs:
-      - publish-release
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: master
-          fetch-depth: 0
-      - name: Setup Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.10"
-      - name: Update assets/releases.json
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python <<'PY'
-          import json
-          import os
-          import subprocess
-          from pathlib import Path
-          tag = os.environ["RELEASE_TAG"]
-          result = subprocess.run(
-              [
-                  "gh",
-                  "release",
-                  "view",
-                  tag,
-                  "--json",
-                  "tagName,name,url,publishedAt,isDraft,isPrerelease,assets"
-              ],
-              check=True,
-              capture_output=True,
-              text=True,
-          )
-          release = json.loads(result.stdout)
-          path = Path("assets/releases.json")
-          if path.exists():
-              data = json.loads(path.read_text(encoding="utf-8"))
-          else:
-              data = {}
-          if isinstance(data, dict) and isinstance(data.get("releases"), list):
-              releases = data["releases"]
-          elif isinstance(data, list):
-              releases = data
-              data = {"releases": releases}
-          else:
-              releases = []
-              data = {"releases": releases}
-          releases[:] = [
-              item for item in releases
-              if not (
-                  isinstance(item, dict)
-                  and item.get("tagName") == tag
-              )
-          ]
-          releases.insert(0, release)
-          path.write_text(
-              json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
-      - name: Commit and Push releases.json
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          if [[ -z "$(git status --porcelain -- assets/releases.json)" ]]; then
-            echo "assets/releases.json has no changes."
-            exit 0
-          fi
-          git add assets/releases.json
-          git commit -m "chore: update releases.json for $RELEASE_TAG [skip ci]"
-          git pull --rebase origin master
-          git push origin master

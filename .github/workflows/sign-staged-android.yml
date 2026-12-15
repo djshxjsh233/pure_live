@@ -110,16 +110,11 @@ jobs:
           required = {
               "assets/flutter_assets/AssetManifest.bin": 1024,
               "assets/flutter_assets/NOTICES.Z": 1024,
-              "assets/flutter_assets/assets/version.json": 50,
-              "assets/flutter_assets/assets/releases.json": 50,
               "assets/flutter_assets/assets/translations/zh.json": 1024,
-              "assets/flutter_assets/assets/images/banner.png": 1024,
               "assets/flutter_assets/assets/emo/json/bilibili.json": 1024,
               f"lib/{expected_abi}/libapp.so": 1024 * 1024,
               f"lib/{expected_abi}/libflutter.so": 5 * 1024 * 1024,
               f"lib/{expected_abi}/libmpv.so": 10 * 1024 * 1024,
-              f"lib/{expected_abi}/libijkffmpeg.so": 1024 * 1024,
-              f"lib/{expected_abi}/libffmpegkit.so": 20 * 1024 * 1024,
               f"lib/{expected_abi}/libsqlite3.so": 512 * 1024,
           }
           with zipfile.ZipFile(path) as archive:
