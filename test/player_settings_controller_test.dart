@@ -39,8 +39,8 @@ void main() {
   });
 
   group('player settings migration', () {
-    test('uses IJK only for a new iOS configuration', () {
-      expect(defaultVideoPlayerKeyForPlatform(TargetPlatform.iOS), 'ijk');
+    test('uses MPV for a new iOS configuration', () {
+      expect(defaultVideoPlayerKeyForPlatform(TargetPlatform.iOS), 'mpv');
       expect(defaultVideoPlayerKeyForPlatform(TargetPlatform.android), 'media3');
       expect(defaultVideoPlayerKeyForPlatform(TargetPlatform.windows), 'mpv');
     });
@@ -59,10 +59,10 @@ void main() {
     });
 
     test('keeps supported mobile engines and replaces unknown selections with the platform default', () {
-      expect(normalizeVideoPlayerKeyForPlatform('ijk', TargetPlatform.android), 'ijk');
+      expect(normalizeVideoPlayerKeyForPlatform('ijk', TargetPlatform.android), 'media3');
       expect(normalizeVideoPlayerKeyForPlatform('missing', TargetPlatform.android), 'media3');
-      expect(normalizeVideoPlayerKeyForPlatform('media3', TargetPlatform.iOS), 'ijk');
-      expect(normalizeVideoPlayerKeyForPlatform('missing', TargetPlatform.iOS), 'ijk');
+      expect(normalizeVideoPlayerKeyForPlatform('media3', TargetPlatform.iOS), 'mpv');
+      expect(normalizeVideoPlayerKeyForPlatform('missing', TargetPlatform.iOS), 'mpv');
       expect(availableVideoPlayerKeysForPlatform(TargetPlatform.windows), const <String>['mpv']);
     });
 

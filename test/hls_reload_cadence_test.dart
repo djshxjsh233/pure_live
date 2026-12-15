@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_body_reader.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_pool.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_scheduler.dart';
-import 'package:pure_live/recorder/services/hls_retained_window.dart';
-import 'package:pure_live/recorder/services/hls_session_cookies.dart';
-import 'package:pure_live/recorder/services/hls_upstream_client.dart';
+import 'package:pure_live/player/relay/hls_body_reader.dart';
+import 'package:pure_live/player/relay/hls_prefetch_pool.dart';
+import 'package:pure_live/player/relay/hls_prefetch_scheduler.dart';
+import 'package:pure_live/player/relay/hls_retained_window.dart';
+import 'package:pure_live/player/relay/hls_session_cookies.dart';
+import 'package:pure_live/player/relay/hls_upstream_client.dart';
 
 import 'hls_prefetch_scheduler_test.dart' as fixture;
 

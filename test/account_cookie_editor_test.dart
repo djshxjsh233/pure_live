@@ -17,7 +17,6 @@ import 'package:pure_live/modules/account/kuaishou/kuaishou_cookie_controller.da
 import 'package:pure_live/modules/account/widgets/account_cookie_editor.dart';
 import 'package:pure_live/core/site/douyu/douyu_utils.dart';
 import 'package:pure_live/player/core/playback_header_resolver.dart';
-import 'package:pure_live/recorder/services/ffmpeg_header_factory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -98,14 +97,12 @@ void main() {
     expect(cookies.kuaishouCookie.value, 'kuaishou=value');
   });
 
-  test('Douyu session reaches signing, playback and recorder headers consistently', () async {
+  test('Douyu session reaches signing and playback headers consistently', () async {
     cookies.douyuCookie.value = 'acf_auth=fixture-secret; dy_did=old-device';
     final request = DouyuUtils.requestHeaders('123');
     final playback = await PlaybackHeaderResolver.resolve(platform: 'douyu', roomId: '123');
-    final recorder = await FFmpegHeaderFactory.build(platform: 'douyu', roomId: '123');
     expect(request['cookie'], contains('acf_auth=fixture-secret'));
     expect(playback['cookie'], request['cookie']);
-    expect(recorder['cookie'], request['cookie']);
     // The DID the login was issued for wins over the process DID: signing with a
     // different one than the cookie advertises is how a valid session gets
     // answered as a guest. The fallback (a cookie without `dy_did`) is covered

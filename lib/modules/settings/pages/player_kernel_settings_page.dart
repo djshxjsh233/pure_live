@@ -51,14 +51,6 @@ class PlayerKernelSettingsPage extends GetView<SettingsService> {
               );
             }),
             Obx(() {
-              final activeKey = normalizeVideoPlayerKeyForPlatform(
-                SettingsService.to.player.videoPlayerKey.v,
-                defaultTargetPlatform,
-              );
-              if (PlayerConsts.engines[activeKey] == PlayerEngine.exo) {
-                return const SizedBox.shrink();
-              }
-
               return context.buildTile(
                 icon: Remix.global_line,
                 title: i18n("network_proxy"),

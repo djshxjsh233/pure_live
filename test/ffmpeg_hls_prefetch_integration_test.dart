@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
 
 Future<(int, List<int>, HttpHeaders)> get(HttpClient client, Uri uri, {String? range, String method = 'GET'}) async {
   final request = await client.openUrl(method, uri);

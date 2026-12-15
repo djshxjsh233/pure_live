@@ -19,9 +19,6 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
         break;
       case RoutePath.kMultiview:
         _onMultiviewEnter();
-      case RoutePath.kRecordPage:
-        _setVideoLayerVisible(false);
-        break;
     }
   }
 
@@ -31,9 +28,6 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
     switch (route.settings.name) {
       case RoutePath.kLivePlay:
         _onLivePlayExit(route);
-        break;
-      case RoutePath.kRecordPage:
-        _restoreVideoLayerAfterRouteExit(route);
         break;
     }
   }
@@ -77,37 +71,7 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
     }
   }
 
-  void _setVideoLayerVisible(bool visible) {
-    final controller = _findLivePlayController();
-    if (controller == null) return;
-    // Windows removes the Texture subtree while this opaque route is visible.
-    // Stop presentation-only stall supervision before that intentional
-    // teardown so a long stay in recorder centre does not reopen a healthy
-    // Huya transport in the background.
-    GlobalPlayerService.instance.player.setVideoPresentationVisible(visible);
-  }
 
-  /// A popped route remains in the overlay during its reverse transition.
-  /// Reattaching media_kit's Windows texture in didPop used to overlap that
-  /// transition and produced a reproducible flutter_windows.dll access
-  /// violation when returning from the recorder centre.  Wait for the route
-  /// to be fully removed, then cross one more frame boundary before restoring
-  /// the live surface.
-  void _restoreVideoLayerAfterRouteExit(Route<dynamic> route) {
-    unawaited(
-      _waitForRouteExit(route).then((_) async {
-        await SchedulerBinding.instance.endOfFrame;
-        final controller = _findLivePlayController();
-        if (controller != null && !controller.isClosed) {
-          // Let the rebuilt Texture publish its viewport before presentation
-          // supervision resumes. The first mounted layout force-reasserts the
-          // Windows native size even when it equals the previous viewport.
-          await SchedulerBinding.instance.endOfFrame;
-          GlobalPlayerService.instance.player.setVideoPresentationVisible(true);
-        }
-      }),
-    );
-  }
 
   bool _shouldShowFloating(bool preventFloating) {
     return SettingsService.to.player.floatPlay.v && !preventFloating;

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_session_cookies.dart';
+import 'package:pure_live/player/relay/hls_session_cookies.dart';
 
 void main() {
   final source = Uri.parse('https://edge.example/live/root.m3u8');

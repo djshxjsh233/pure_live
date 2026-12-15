@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/core/common/hls_master_selection.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
 
 import 'hls_master_selection_test.dart' show selectedFixtureMaster;
 

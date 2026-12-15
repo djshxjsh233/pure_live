@@ -10,7 +10,7 @@ import 'package:pure_live/player/utils/player_consts.dart';
 @visibleForTesting
 String defaultVideoPlayerKeyForPlatform(TargetPlatform platform) => switch (platform) {
       TargetPlatform.android => 'media3',
-      TargetPlatform.iOS => 'ijk',
+      TargetPlatform.iOS => 'mpv',
       _ => 'mpv',
     };
 
@@ -19,8 +19,7 @@ List<String> availableVideoPlayerKeysForPlatform(TargetPlatform platform) => swi
       TargetPlatform.android => PlayerConsts.engines.keys.toList(growable: false),
       TargetPlatform.iOS =>
         PlayerConsts.engines.keys.where((key) => key != 'media3').toList(growable: false),
-      // Desktop ships libmpv only: fvp is an Android/iOS backup engine (its
-      // libmdk is not bundled on desktop), IJK and Exo are mobile-only.
+      // Desktop and iOS ship libmpv only; Media3 is Android-only.
       _ => const <String>['mpv'],
     };
 

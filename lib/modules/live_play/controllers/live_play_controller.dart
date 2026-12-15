@@ -17,7 +17,6 @@ import 'package:pure_live/modules/live_play/states/room_state.dart';
 import 'package:pure_live/modules/live_play/states/player_state.dart';
 import 'package:pure_live/modules/live_play/states/live_play_state.dart';
 import 'package:pure_live/modules/live_play/controllers/player_state.dart';
-import 'package:pure_live/recorder/pages/recorder/recorder_controller.dart';
 import 'package:pure_live/modules/live_play/services/room_external_opener.dart';
 import 'package:pure_live/modules/live_play/controllers/player_controller.dart';
 import 'package:pure_live/modules/live_play/controllers/danmaku_controller.dart';
@@ -41,7 +40,6 @@ class LivePlayController extends GetxController
   late final DanmakuController danmakuController;
   late final PlayerController playerController;
 
-  final RecorderController recorderController = Get.find<RecorderController>();
   final LocalInteractionController localInteractionController = Get.find<LocalInteractionController>();
 
   @override
@@ -872,16 +870,6 @@ class LivePlayController extends GetxController
   void setFullScreen() => updateUI(screenMode: VideoMode.fullscreen);
   void setPortraitFullScreen() => updateUI(screenMode: VideoMode.portraitFullscreen);
 
-  /// Hides media_kit's native surface before opening the recorder route.
-  ///
-  /// Keeping the live route mounted preserves playback and room state.  The
-  /// video layer policy decides whether the native texture is retained
-  /// (Android) or detached (Windows). Restoration belongs to the route
-  /// observer, which waits for the recorder route's reverse
-  /// transition to finish before attaching a Windows texture again.
-  Future<void> openRecordCenter() async {
-    await Get.toNamed(RoutePath.kRecordPage);
-  }
 
   bool takeSuppressAppFloatingOnNextPop() {
     final suppress = _suppressAppFloatingOnNextPop;

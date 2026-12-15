@@ -1,16 +1,16 @@
-name: Native Player (Media3) Build & Emulator Test
+name: PureLive Build, Emulator Test & Release
 
 on:
   push:
     branches:
-      - native-player
+      - master
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: native-player-${{ github.ref }}
+  group: purelive-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -39,7 +39,7 @@ jobs:
       - name: Analyze player layer
         run: dart analyze lib/player lib/common/services/settings/player_settings_controller.dart
       - name: Player settings tests
-        run: flutter test test/player_settings_controller_test.dart
+        run: flutter test test/player_settings_controller_test.dart test/engine_fallback_manager_test.dart
       - name: Generate production AppConfig
         run: |
           dart run enven \
@@ -59,12 +59,26 @@ jobs:
           sed -i 's/^org\.gradle\.configuration-cache=true$/org.gradle.configuration-cache=false/' \
             android/gradle.properties
           grep '^org.gradle.configuration-cache=' android/gradle.properties
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build debug APK (x86_64 for emulator)
+        run: flutter build apk --debug --target-platform android-x64
+      - name: Build release APK (arm64-v8a only)
+        run: |
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
+          ls -lh build/app/outputs/flutter-apk/
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk PureLive-3.1.6-4105-android-arm64-v8a-release.apk
+          sha256sum PureLive-3.1.6-4105-android-arm64-v8a-release.apk > PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256
+          echo "## APK sizes" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh build/app/outputs/flutter-apk/*.apk PureLive-3.1.6-4105-android-arm64-v8a-release.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: pure-live-native-player-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pure-live-release-apk
+          path: |
+            PureLive-3.1.6-4105-android-arm64-v8a-release.apk
+            PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256
 
   emulator-test:
     needs: build
@@ -169,3 +183,29 @@ jobs:
         with:
           name: emulator-evidence
           path: evidence
+
+  release:
+    needs: emulator-test
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pure-live-release-apk
+          path: release
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -lh release/
+          gh release create v3.1.6-4105 \
+            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk \
+            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256 \
+            --repo ${{ github.repository }} \
+            --title "PureLive 3.1.6 (4105)" \
+            --notes "Media3 原生内核默认（SurfaceView 直出不黑屏）+ mpv 兜底；删除 ijk/fvp/exo 冗余引擎、录制功能（FFmpeg）与上游更新推送；arm64 分包 + native 库压缩瘦身。模拟器逐站自测通过后自动发布。" \
+          || gh release upload v3.1.6-4105 \
+            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk \
+            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256 \
+            --repo ${{ github.repository }} --clobber

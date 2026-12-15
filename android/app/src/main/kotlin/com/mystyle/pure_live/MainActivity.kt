@@ -115,9 +115,6 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        if (!flutterEngine.plugins.has(RecorderBackgroundPlugin::class.java)) {
-            flutterEngine.plugins.add(RecorderBackgroundPlugin())
-        }
         if (!flutterEngine.plugins.has(NativeMedia3PlayerPlugin::class.java)) {
             flutterEngine.plugins.add(NativeMedia3PlayerPlugin())
         }

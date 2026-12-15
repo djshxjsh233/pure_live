@@ -2,21 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/ffmpeg_flv_input_relay.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
-import 'package:pure_live/recorder/services/recorder_proxy_routing.dart';
+import 'package:pure_live/player/relay/flv_input_relay.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
+import 'package:pure_live/player/relay/relay_proxy_routing.dart';
 
 void main() {
-  tearDown(() => configureRecorderProxyRouting(null));
+  tearDown(() => configureRelayProxyRouting(null));
 
   test('recorder routing defaults to direct and reads live settings', () {
     final uri = Uri.parse('https://media.example/live.m3u8');
-    expect(resolveRecorderProxyDirective(uri), 'DIRECT');
+    expect(resolveRelayProxyDirective(uri), 'DIRECT');
     var directive = 'PROXY 127.0.0.1:7890';
-    configureRecorderProxyRouting((_) => directive);
-    expect(resolveRecorderProxyDirective(uri), directive);
+    configureRelayProxyRouting((_) => directive);
+    expect(resolveRelayProxyDirective(uri), directive);
     directive = 'DIRECT';
-    expect(resolveRecorderProxyDirective(uri), 'DIRECT');
+    expect(resolveRelayProxyDirective(uri), 'DIRECT');
   });
 
   for (final hls in [true, false]) {
@@ -38,7 +38,7 @@ void main() {
         );
         await request.response.close();
       });
-      configureRecorderProxyRouting((_) => 'PROXY 127.0.0.1:${proxy.port}');
+      configureRelayProxyRouting((_) => 'PROXY 127.0.0.1:${proxy.port}');
       // Port 1 is not an origin: success requires the configured HTTP proxy.
       final args = ['-i', 'http://127.0.0.1:1/live.${hls ? 'm3u8' : 'flv'}'];
       final hlsRelay = hls ? await FFmpegHlsInputRelay.startForArguments(args, force: true) : null;

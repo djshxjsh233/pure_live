@@ -6,12 +6,6 @@ import 'package:pure_live/modules/live_play/states/player_state.dart';
 import 'package:pure_live/modules/live_play/states/room_state.dart';
 import 'package:pure_live/modules/live_play/widgets/local_interaction/local_interaction_controller.dart';
 import 'package:pure_live/player/core/playback_source.dart';
-import 'package:pure_live/recorder/pages/recorder/recorder_controller.dart';
-
-class _Recorder extends Fake implements RecorderController {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
 
 class _Interaction extends Fake implements LocalInteractionController {
   @override
@@ -21,7 +15,6 @@ class _Interaction extends Fake implements LocalInteractionController {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    Get.lazyPut<RecorderController>(() => _Recorder());
     Get.lazyPut<LocalInteractionController>(() => _Interaction());
   });
   tearDown(() => Get.reset());

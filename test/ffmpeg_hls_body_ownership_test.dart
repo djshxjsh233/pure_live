@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
 
 void main() {
   test('capacity rejection cancels the unread upstream body before stopping other requests', () async {

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/cancellable_http_connections.dart';
+import 'package:pure_live/player/relay/cancellable_http_connections.dart';
 
 SecurityContext _serverContext({bool wrongHost = false}) => SecurityContext()
   ..useCertificateChain('test/fixtures/tls/${wrongHost ? 'wrong-host' : 'localhost'}-cert.pem')

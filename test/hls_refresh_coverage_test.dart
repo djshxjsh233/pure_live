@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_pool.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_scheduler.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
+import 'package:pure_live/player/relay/hls_prefetch_pool.dart';
+import 'package:pure_live/player/relay/hls_prefetch_scheduler.dart';
 
 import 'ffmpeg_hls_prefetch_integration_test.dart' as http;
 import 'hls_prefetch_scheduler_test.dart' as fixture;

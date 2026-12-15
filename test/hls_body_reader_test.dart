@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_body_reader.dart';
+import 'package:pure_live/player/relay/hls_body_reader.dart';
 
 void main() {
   test('unread response cancellation subscribes once and awaits upstream cleanup', () async {

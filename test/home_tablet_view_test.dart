@@ -51,7 +51,6 @@ void main() {
     double scale = 1,
     List<String> menus = const ['favorites', 'popular', 'areas'],
     int index = 0,
-    bool showRecord = true,
     ValueChanged<int>? onSelected,
     Widget body = const Center(child: Text('page-body')),
     ScrollController? primaryController,
@@ -65,7 +64,6 @@ void main() {
       body: body,
       index: index,
       activeMenuIds: menus,
-      showRecord: showRecord,
       onDestinationSelected: onSelected ?? (_) {},
     );
     await tester.pumpWidget(
@@ -90,7 +88,7 @@ void main() {
                     ? home
                     : PrimaryScrollController(controller: primaryController, child: home),
               ),
-              for (final route in [RoutePath.kToolbox, RoutePath.kSearch, RoutePath.kRecordPage, RoutePath.kMultiview])
+              for (final route in [RoutePath.kToolbox, RoutePath.kSearch, RoutePath.kMultiview])
                 GetPage(
                   name: route,
                   page: () => Scaffold(body: Text('route:$route')),
@@ -167,7 +165,7 @@ void main() {
   });
 
   testWidgets('empty destinations preserve the menu and empty state', (tester) async {
-    await open(tester, const Size(900, 400), menus: ['unknown'], index: -1, showRecord: false);
+    await open(tester, const Size(900, 400), menus: ['unknown'], index: -1, );
     expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, isNull);
     expect(find.text(translations['no_menu_title'] as String), findsOneWidget);
     expect(find.text('page-body'), findsNothing);
@@ -178,9 +176,8 @@ void main() {
   });
 
   testWidgets('optional action visibility updates without overflowing', (tester) async {
-    await open(tester, const Size(900, 260), showRecord: false);
+    await open(tester, const Size(900, 260));
     expect(find.byTooltip(translations['multiview_title'] as String), findsOneWidget);
-    expect(find.byTooltip('录制中心'), findsNothing);
     settings.app.enableMultiView.value = false;
     await tester.pumpAndSettle();
     expect(find.byTooltip(translations['multiview_title'] as String), findsNothing);
@@ -194,7 +191,6 @@ void main() {
   for (final (label, route) in [
     ('链接解析', RoutePath.kToolbox),
     ('搜索直播', RoutePath.kSearch),
-    ('录制中心', RoutePath.kRecordPage),
     ('多画面', RoutePath.kMultiview),
   ]) {
     testWidgets('$label action remains reachable and routes after scrolling', (tester) async {

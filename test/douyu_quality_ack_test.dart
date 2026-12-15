@@ -6,7 +6,6 @@ import 'package:pure_live/core/interface/live_site.dart';
 import 'package:pure_live/core/site/douyu/douyu_site.dart';
 import 'package:pure_live/model/live_play_quality.dart';
 import 'package:pure_live/modules/live_play/controllers/player_controller.dart';
-import 'package:pure_live/recorder/services/stream_resolver_service.dart';
 
 void main() {
   final room = LiveRoom(roomId: '123', platform: 'douyu');
@@ -165,47 +164,6 @@ void main() {
     ]);
   });
 
-  test('recorder displays applied quality while keeping the requested retry cursor', () async {
-    final site = _RecordingDouyuSite([
-      quality(),
-      LivePlayQuality(quality: '高清', id: 2, data: DouyuPlayData(2, const ['main', 'backup'])),
-    ]);
-    final resolver = StreamResolverService(siteResolver: (_) => site);
-    final first = await resolver.resolveStream(roomId: '123', platform: 'douyu', preferredQuality: '原画');
-    expect(first.quality.selectionId, 2);
-    expect(first.qualityCursorId, '0');
-    expect(first.lineIndex, 0);
-    expect(requests.map((request) => request['cdn']), ['main']);
-    final next = await resolver.resolveStream(
-      roomId: '123',
-      platform: 'douyu',
-      preferredQuality: '原画',
-      previousQualityId: first.qualityCursorId,
-      previousLineIndex: first.lineIndex,
-    );
-    expect(next.quality.selectionId, 2);
-    expect(next.qualityCursorId, '0');
-    expect(next.lineIndex, 1);
-    expect(requests.map((request) => request['cdn']), ['main', 'backup']);
-    expect(requests.map((request) => request['rate']), ['0', '0']);
-  });
-
-  test('recorder missing or unmapped rate keeps playback and marks its visible label', () async {
-    for (final rate in [null, 'bad', 99]) {
-      rates = {'main': rate};
-      final resolver = StreamResolverService(
-        siteResolver: (_) => _RecordingDouyuSite([
-          quality(['main']),
-        ]),
-      );
-      final stream = await resolver.resolveStream(roomId: '123', platform: 'douyu', preferredQuality: '原画');
-      expect(stream.quality.isPlaybackUnconfirmed, isTrue);
-      expect(stream.quality.quality, '原画', reason: 'the request option is not renamed');
-      expect(stream.qualityCursorId, '0');
-      expect(stream.url, 'https://main.example.test/live/stream.flv');
-    }
-  });
-
   test('an out of bounds cursor issues no requests and makes no quality claim', () async {
     final result = await DouyuSite().resolvePlayUrlAtRaw(detail: room, quality: quality(), lineIndex: 2);
     expect(result.urls, isEmpty);
@@ -214,14 +172,3 @@ void main() {
   });
 }
 
-class _RecordingDouyuSite extends DouyuSite {
-  _RecordingDouyuSite(this.qualities);
-  final List<LivePlayQuality> qualities;
-
-  @override
-  Future<List<LivePlayQuality>> getPlayQualites({required LiveRoom detail}) async => qualities;
-
-  @override
-  Future<LiveRoom> getRoomDetailForRecording({required String roomId, required String platform}) async =>
-      LiveRoom(roomId: roomId, platform: platform, liveStatus: LiveStatus.live);
-}

@@ -519,11 +519,11 @@ void main() {
     const url = 'https://cdn.example/fallback/master.m3u8?token=fixture';
     final barrier = Completer<void>();
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null, openBarrier: barrier.future);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final closes = <int>[];
     final policy = HlsSourceQueryPolicy.fromSource(Uri.parse(url));
     final manager = _manager(
-      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.fijk: fijk},
+      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.media3: fijk},
       sourceOpenTimeout: const Duration(milliseconds: 30),
       sourceInputFactory: (source, _, actualPolicy) async {
         expect(source, url);
@@ -547,7 +547,7 @@ void main() {
           sourceQueryPolicies: {url: policy},
         ),
       );
-      expect(manager.currentEngine, PlayerEngine.fijk);
+      expect(manager.currentEngine, PlayerEngine.media3);
       expect(manager.currentSourceCommit!.currentUrl, url);
       expect(closes, [1, 0]);
       barrier.complete();
@@ -742,10 +742,10 @@ void main() {
           ? PlayerException(message: 'fresh source rejected by first engine', type: PlayerErrorType.source)
           : null,
     );
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, transientLiveRetryDelays: const [])..configureDefaultEngine(PlayerEngine.mediaKit);
     final initialSelection = PlaybackSourceQualitySelection(
       qualities: <LivePlayQuality>[LivePlayQuality(quality: '初始', id: 0)],
@@ -818,10 +818,10 @@ void main() {
       PlayerEngine.mediaKit,
       (_) => PlayerException(message: 'source open failed', type: PlayerErrorType.source),
     );
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     });
     final terminalErrors = <PlayerException>[];
     final subscription = manager.onError.listen(terminalErrors.add);
@@ -836,7 +836,7 @@ void main() {
 
     expect(mediaKit.openedUrls, <String>['https://cdn.example/line-1.flv', 'https://cdn.example/line-2.flv']);
     expect(fijk.openedUrls, <String>['https://cdn.example/line-2.flv']);
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(manager.hasError.value, isFalse);
     expect(terminalErrors, isEmpty);
 
@@ -849,10 +849,10 @@ void main() {
       PlayerEngine.mediaKit,
       (_) => PlayerException(message: 'mpv output rejected', type: PlayerErrorType.native),
     );
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, suppressAutomaticFallbackAudio: () => true);
 
     await manager.initialize(engine: PlayerEngine.mediaKit);
@@ -863,7 +863,7 @@ void main() {
       room: LiveRoom(roomId: 'null-output', platform: 'test'),
     );
 
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(fijk.audioOutputSuppressionWrites, <bool>[true]);
     expect(fijk.audioOutputWasSuppressedBeforeInit, isTrue);
     expect(fijk.openedUrls, <String>['https://cdn.example/null-output.flv']);
@@ -873,10 +873,10 @@ void main() {
 
   test('manual switch away from MPV keeps the selected engine audio enabled', () async {
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, suppressAutomaticFallbackAudio: () => true);
 
     await manager.initialize(engine: PlayerEngine.mediaKit);
@@ -886,9 +886,9 @@ void main() {
       const <String, String>{},
       room: LiveRoom(roomId: 'manual-engine', platform: 'test'),
     );
-    await manager.switchEngine(PlayerEngine.fijk, isManual: true);
+    await manager.switchEngine(PlayerEngine.media3, isManual: true);
 
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(fijk.audioOutputSuppressionWrites, <bool>[false]);
     expect(fijk.audioOutputWasSuppressedBeforeInit, isFalse);
 
@@ -901,10 +901,10 @@ void main() {
       (_) => null,
       initFailure: StateError('libmpv initialization failed'),
     );
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     });
     manager.configureDefaultEngine(PlayerEngine.mediaKit);
     final terminalErrors = <PlayerException>[];
@@ -919,7 +919,7 @@ void main() {
 
     expect(mediaKit.openedUrls, isEmpty);
     expect(fijk.openedUrls, <String>['https://cdn.example/live.flv']);
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(manager.hasError.value, isFalse);
     expect(terminalErrors, isEmpty);
 
@@ -934,7 +934,7 @@ void main() {
     );
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: failing(PlayerEngine.mediaKit, 'mpv'),
-      PlayerEngine.fijk: failing(PlayerEngine.fijk, 'ijk'),
+      PlayerEngine.media3: failing(PlayerEngine.media3, 'ijk'),
     });
     final terminalErrors = <PlayerException>[];
     final subscription = manager.onError.listen(terminalErrors.add);
@@ -958,10 +958,10 @@ void main() {
 
   test('a source that opens without playing reaches the next engine', () async {
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null, emitPlaying: false);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, sourceReadyTimeout: const Duration(milliseconds: 2));
     manager.configureDefaultEngine(PlayerEngine.mediaKit);
     final terminalErrors = <PlayerException>[];
@@ -977,7 +977,7 @@ void main() {
 
     expect(mediaKit.openedUrls, <String>['https://cdn.example/live.flv']);
     expect(fijk.openedUrls, <String>['https://cdn.example/live.flv']);
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(terminalErrors, isEmpty);
 
     await subscription.cancel();
@@ -986,10 +986,10 @@ void main() {
 
   test('default policy never reopens a source from an inferred readiness timeout', () async {
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null, emitPlaying: false);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     });
     manager.configureDefaultEngine(PlayerEngine.mediaKit);
 
@@ -1114,10 +1114,10 @@ void main() {
 
   test('a native open Future that stalls is bounded and replaced by the next engine', () async {
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null, hangWhileOpening: true);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, sourceOpenTimeout: const Duration(milliseconds: 2));
 
     await manager.initialize(engine: PlayerEngine.mediaKit);
@@ -1130,7 +1130,7 @@ void main() {
 
     expect(mediaKit.openedUrls, <String>['https://cdn.example/stalled-open.flv']);
     expect(fijk.openedUrls, <String>['https://cdn.example/stalled-open.flv']);
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(manager.hasError.value, isFalse);
 
     await manager.dispose();
@@ -1138,10 +1138,10 @@ void main() {
 
   test('a codec failure retries software decode once before replacing the engine', () async {
     final mediaKit = _DecoderRecoveryFakePlayer();
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     });
     final terminalErrors = <PlayerException>[];
     final subscription = manager.onError.listen(terminalErrors.add);
@@ -1167,10 +1167,10 @@ void main() {
 
   test('an audio decoder failure skips the video software retry and changes engine', () async {
     final mediaKit = _AudioDecoderRecoveryFakePlayer();
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     });
 
     await manager.initialize(engine: PlayerEngine.mediaKit);
@@ -1183,7 +1183,7 @@ void main() {
 
     expect(mediaKit.softwareFallbackRequests, 0);
     expect(fijk.openedUrls, <String>['https://cdn.example/audio-decoder-failure.flv']);
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(manager.hasError.value, isFalse);
 
     await manager.dispose();
@@ -1283,9 +1283,9 @@ void main() {
   test('a hung unexpected-pause resume command is bounded before engine recovery', () async {
     final resumeBarrier = Completer<void>();
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null, playBarrier: resumeBarrier.future);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(
-      <PlayerEngine, _RecoveryFakePlayer>{PlayerEngine.mediaKit: mediaKit, PlayerEngine.fijk: fijk},
+      <PlayerEngine, _RecoveryFakePlayer>{PlayerEngine.mediaKit: mediaKit, PlayerEngine.media3: fijk},
       unexpectedPauseGrace: const Duration(milliseconds: 2),
       unexpectedPauseFailureGrace: const Duration(milliseconds: 5),
     );
@@ -1301,12 +1301,12 @@ void main() {
       mediaKit.emitUnexpectedPlaying(false);
 
       final deadline = DateTime.now().add(const Duration(milliseconds: 300));
-      while (manager.currentEngine != PlayerEngine.fijk && DateTime.now().isBefore(deadline)) {
+      while (manager.currentEngine != PlayerEngine.media3 && DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
 
       expect(mediaKit.playCalls, 1);
-      expect(manager.currentEngine, PlayerEngine.fijk);
+      expect(manager.currentEngine, PlayerEngine.media3);
       expect(fijk.openedUrls, <String>['https://cdn.example/hung-resume.flv']);
     } finally {
       if (!resumeBarrier.isCompleted) resumeBarrier.complete();
@@ -1410,10 +1410,10 @@ void main() {
 
   test('a live buffering stall enters bounded source recovery', () async {
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, bufferingStallTimeout: const Duration(milliseconds: 3));
     manager.configureDefaultEngine(PlayerEngine.mediaKit);
 
@@ -1427,7 +1427,7 @@ void main() {
     mediaKit.emitUnexpectedPlaying(false);
     await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(fijk.openedUrls, <String>['https://cdn.example/stalled-live.flv']);
     await manager.dispose();
   });
@@ -1950,16 +1950,16 @@ void main() {
 
   for (final outcome in ['recovered', 'paused']) {
     test('IJK recovery checks ownership after allocating a native engine: $outcome', () async {
-      final active = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+      final active = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
       final allocation = Completer<void>();
-      final candidate = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null, initBarrier: allocation.future);
+      final candidate = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null, initBarrier: allocation.future);
       var creations = 0;
       final manager = _manager(
-        {PlayerEngine.fijk: active},
+        {PlayerEngine.media3: active},
         playerCreator: (_) => creations++ == 0 ? active : candidate,
         bufferingStallTimeout: const Duration(milliseconds: 30),
         transientLiveRetryDelays: const [],
-      )..configureDefaultEngine(PlayerEngine.fijk);
+      )..configureDefaultEngine(PlayerEngine.media3);
       try {
         await manager.play(
           'https://cdn.example/live.flv',
@@ -3362,10 +3362,10 @@ void main() {
 
   test('unexpected live completion enters the existing engine fallback path', () async {
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     });
     manager.configureDefaultEngine(PlayerEngine.mediaKit);
 
@@ -3378,7 +3378,7 @@ void main() {
     mediaKit.emitCompleted();
     await Future<void>.delayed(const Duration(milliseconds: 30));
 
-    expect(manager.currentEngine, PlayerEngine.fijk);
+    expect(manager.currentEngine, PlayerEngine.media3);
     expect(fijk.openedUrls, <String>['https://cdn.example/live.flv']);
     await manager.dispose();
   });
@@ -3386,10 +3386,10 @@ void main() {
   test('a hanging signed-source refresh is bounded before live completion fallback', () async {
     final refreshBarrier = Completer<PlaybackSourceRefreshResult>();
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fijk = _RecoveryFakePlayer(PlayerEngine.fijk, (_) => null);
+    final fijk = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(<PlayerEngine, _RecoveryFakePlayer>{
       PlayerEngine.mediaKit: mediaKit,
-      PlayerEngine.fijk: fijk,
+      PlayerEngine.media3: fijk,
     }, sourceRefreshTimeout: const Duration(milliseconds: 5));
     manager.configureDefaultEngine(PlayerEngine.mediaKit);
 
@@ -3404,11 +3404,11 @@ void main() {
       mediaKit.emitCompleted();
 
       final deadline = DateTime.now().add(const Duration(milliseconds: 300));
-      while (manager.currentEngine != PlayerEngine.fijk && DateTime.now().isBefore(deadline)) {
+      while (manager.currentEngine != PlayerEngine.media3 && DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
 
-      expect(manager.currentEngine, PlayerEngine.fijk);
+      expect(manager.currentEngine, PlayerEngine.media3);
       expect(fijk.openedUrls, <String>['https://cdn.example/expired-live.flv']);
     } finally {
       if (!refreshBarrier.isCompleted) {
@@ -3421,12 +3421,12 @@ void main() {
   test('a manual kernel choice survives a command that lands while the candidate is created', () async {
     final room = LiveRoom(roomId: 'manual-switch', platform: 'test');
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fvp = _RecoveryFakePlayer(PlayerEngine.fvp, (_) => null);
+    final fvp = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final creating = Completer<void>();
     final gate = Completer<void>();
     var creates = 0;
     final manager = _manager(
-      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.fvp: fvp},
+      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.media3: fvp},
       playerCreator: (_) {
         if (creates++ == 0) return mediaKit;
         creating.complete();
@@ -3440,7 +3440,7 @@ void main() {
         const <String, String>{},
         room: room,
       );
-      final switching = manager.switchEngine(PlayerEngine.fvp, isManual: true);
+      final switching = manager.switchEngine(PlayerEngine.media3, isManual: true);
       await creating.future;
       // pause() bumps the playback intent revision synchronously, which used to
       // cancel an in-flight manual switch and leave the selector showing an
@@ -3448,7 +3448,7 @@ void main() {
       await manager.pause();
       gate.complete();
       await switching;
-      expect(manager.currentEngine, PlayerEngine.fvp);
+      expect(manager.currentEngine, PlayerEngine.media3);
       expect(fvp.disposeCalls, 0);
     } finally {
       if (!gate.isCompleted) gate.complete();
@@ -3465,7 +3465,7 @@ void main() {
     final manager = _manager(
       {
         PlayerEngine.mediaKit: _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null),
-        PlayerEngine.fvp: _RecoveryFakePlayer(PlayerEngine.fvp, (_) => null),
+        PlayerEngine.media3: _RecoveryFakePlayer(PlayerEngine.media3, (_) => null),
       },
       playerCreator: (engine) async {
         created.add(engine);
@@ -3486,7 +3486,7 @@ void main() {
       expect(created, <PlayerEngine>[PlayerEngine.mediaKit]);
 
       gating = true;
-      final switching = manager.switchEngine(PlayerEngine.fvp, isManual: true);
+      final switching = manager.switchEngine(PlayerEngine.media3, isManual: true);
       await creating.future;
       // Teardown invalidates the session, so this switch cannot be committed.
       // The selection must still be the engine the next request uses; reverting
@@ -3496,7 +3496,7 @@ void main() {
       gate.complete();
       await switching;
       await disposing;
-      expect(manager.configuredDefaultEngine, PlayerEngine.fvp);
+      expect(manager.configuredDefaultEngine, PlayerEngine.media3);
     } finally {
       if (!gate.isCompleted) gate.complete();
     }
@@ -3536,7 +3536,7 @@ void main() {
 
     // mdk only renders the first source of a player instance, so the line switch
     // has to run on a fresh player.
-    final fvp = await runSwitch(PlayerEngine.fvp);
+    final fvp = await runSwitch(PlayerEngine.media3);
     expect(fvp, hasLength(2));
     expect(fvp.first.openedUrls, <String>['https://cdn.example/line-1.flv']);
     expect(fvp.last.openedUrls, <String>['https://cdn.example/line-2.flv']);
@@ -3550,19 +3550,18 @@ void main() {
   test('a long background stay replaces the FVP player instead of resuming it', () async {
     final room = LiveRoom(roomId: 'fvp-resume', platform: 'test');
     final replacements = <_RecoveryFakePlayer>[];
-    final fvp = _RecoveryFakePlayer(PlayerEngine.fvp, (_) => null);
+    final fvp = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
     var creates = 0;
     final manager = _manager(
-      {PlayerEngine.fvp: fvp, PlayerEngine.mediaKit: mediaKit},
+      {PlayerEngine.media3: fvp, PlayerEngine.mediaKit: mediaKit},
       playerCreator: (engine) {
         if (creates++ == 0) return fvp;
         final replacement = _RecoveryFakePlayer(engine, (_) => null);
         replacements.add(replacement);
         return replacement;
       },
-      fvpBackgroundRecreateAfter: Duration.zero,
-    )..configureDefaultEngine(PlayerEngine.fvp);
+          )..configureDefaultEngine(PlayerEngine.media3);
     final coordinator = PlaybackLifecycleCoordinator(
       pauseForLifecycle: manager.pauseForLifecycle,
       resumeFromLifecycle: manager.resumeFromLifecycle,
@@ -3590,7 +3589,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(replacements, hasLength(1));
-      expect(replacements.single.engine, PlayerEngine.fvp);
+      expect(replacements.single.engine, PlayerEngine.media3);
       expect(replacements.single.openedUrls, <String>['https://cdn.example/fvp.flv']);
       expect(manager.currentPlayer, same(replacements.single));
     } finally {
@@ -3602,9 +3601,9 @@ void main() {
   test('an engine switch after a closed room never reopens the last source', () async {
     final room = LiveRoom(roomId: 'closed-switch', platform: 'test');
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fvp = _RecoveryFakePlayer(PlayerEngine.fvp, (_) => null);
+    final fvp = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final manager = _manager(
-      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.fvp: fvp},
+      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.media3: fvp},
       playerCreator: (engine) => engine == PlayerEngine.mediaKit ? mediaKit : fvp,
     )..configureDefaultEngine(PlayerEngine.mediaKit);
     try {
@@ -3620,10 +3619,10 @@ void main() {
       // Switching the kernel from the settings page used to reopen this room on
       // the replacement player, which started a decoder nobody was watching:
       // audio with no presentation, and a broken next room.
-      await manager.switchEngine(PlayerEngine.fvp, isManual: true);
+      await manager.switchEngine(PlayerEngine.media3, isManual: true);
 
       expect(fvp.openedUrls, isEmpty);
-      expect(manager.currentEngine, PlayerEngine.fvp);
+      expect(manager.currentEngine, PlayerEngine.media3);
     } finally {
       await manager.dispose();
     }
@@ -3632,12 +3631,12 @@ void main() {
   test('an automatic kernel switch still yields to a newer command', () async {
     final room = LiveRoom(roomId: 'auto-switch', platform: 'test');
     final mediaKit = _RecoveryFakePlayer(PlayerEngine.mediaKit, (_) => null);
-    final fvp = _RecoveryFakePlayer(PlayerEngine.fvp, (_) => null);
+    final fvp = _RecoveryFakePlayer(PlayerEngine.media3, (_) => null);
     final creating = Completer<void>();
     final gate = Completer<void>();
     var creates = 0;
     final manager = _manager(
-      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.fvp: fvp},
+      {PlayerEngine.mediaKit: mediaKit, PlayerEngine.media3: fvp},
       playerCreator: (_) {
         if (creates++ == 0) return mediaKit;
         creating.complete();
@@ -3651,7 +3650,7 @@ void main() {
         const <String, String>{},
         room: room,
       );
-      final switching = manager.switchEngine(PlayerEngine.fvp);
+      final switching = manager.switchEngine(PlayerEngine.media3);
       await creating.future;
       await manager.pause();
       gate.complete();
@@ -3674,7 +3673,6 @@ PlayerManager _manager(
   Duration unexpectedPauseGrace = const Duration(milliseconds: 1200),
   Duration? unexpectedPauseFailureGrace,
   Duration bufferingStallTimeout = const Duration(seconds: 12),
-  Duration fvpBackgroundRecreateAfter = const Duration(seconds: 5),
   Duration videoFrameStallTimeout = const Duration(seconds: 10),
   Duration recoveryBudgetResetDelay = const Duration(seconds: 30),
   Duration windowsHuyaProactiveRefreshInterval = const Duration(seconds: 40),
@@ -3701,7 +3699,6 @@ PlayerManager _manager(
     recoveryBudgetResetDelay: recoveryBudgetResetDelay,
     windowsHuyaProactiveRefreshInterval: windowsHuyaProactiveRefreshInterval,
     transientLiveRetryDelays: transientLiveRetryDelays,
-    fvpBackgroundRecreateAfter: fvpBackgroundRecreateAfter,
     useHardStopOnExit: () => false,
     audioModeServiceSync: (_, _) async {},
     audioSessionStart: (_) async {},
@@ -3772,7 +3769,7 @@ class _RecoveryFakePlayer
 
   /// Mirrors the adapters: only fvp refuses to open another source in place.
   @override
-  bool get supportsSourceReuse => engine != PlayerEngine.fvp;
+  bool get supportsSourceReuse => engine != PlayerEngine.mediaKit;
 
   @override
   void setAudioOutputSuppressed(bool suppressed) {

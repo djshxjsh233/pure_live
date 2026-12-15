@@ -10,7 +10,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   charset_converter
   connectivity_plus
   dynamic_color
-  ffmpeg_kit_extended_flutter
   flutter_acrylic
   flutter_inappwebview_windows
   media_kit_video

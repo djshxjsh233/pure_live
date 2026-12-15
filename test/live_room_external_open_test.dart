@@ -7,15 +7,9 @@ import 'package:pure_live/modules/live_play/controllers/live_play_controller.dar
 import 'package:pure_live/modules/live_play/states/live_play_state.dart';
 import 'package:pure_live/modules/live_play/states/room_state.dart';
 import 'package:pure_live/modules/live_play/widgets/local_interaction/local_interaction_controller.dart';
-import 'package:pure_live/recorder/pages/recorder/recorder_controller.dart';
 
 // Constructor-only controller: do not start a player, timers, disk services or
 // network requests. The real menu entry method and launcher channel still run.
-class _Recorder extends Fake implements RecorderController {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
 class _Interaction extends Fake implements LocalInteractionController {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -44,7 +38,6 @@ void main() {
     throwLaunch = false;
     pendingLaunch = null;
     // The fake dependency lifecycle is inert; no real service starts.
-    Get.lazyPut<RecorderController>(() => _Recorder());
     Get.lazyPut<LocalInteractionController>(() => _Interaction());
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method != 'launch') throw StateError('Unexpected launcher call: ${call.method}');

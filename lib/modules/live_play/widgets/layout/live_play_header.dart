@@ -1,7 +1,6 @@
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/common/widgets/common_avatar.dart';
 import 'package:pure_live/modules/live_play/controllers/live_play_controller.dart';
-import 'package:pure_live/modules/live_play/widgets/button/record_action_button.dart';
 import 'package:pure_live/modules/live_play/widgets/button/live_play_menu_button.dart';
 import 'package:pure_live/modules/live_play/widgets/button/favorite_floating_button.dart';
 
@@ -18,7 +17,6 @@ class LivePlayHeader extends StatelessWidget implements PreferredSizeWidget {
       title: _buildTitle(context),
       actions: [
         _buildFavoriteButton(),
-        _buildRecordButton(),
         LivePlayMenuButton(controller: controller),
         const SizedBox(width: 4),
       ],
@@ -91,15 +89,4 @@ class LivePlayHeader extends StatelessWidget implements PreferredSizeWidget {
     });
   }
 
-  Widget _buildRecordButton() {
-    return Obx(() {
-      final room = controller.state.value.room.detail;
-      return RecordActionButton(
-        room: room,
-        recorderController: controller.recorderController,
-        onOpenRecordCenter: controller.openRecordCenter,
-        compactHeader: compactHeader,
-      );
-    });
-  }
 }

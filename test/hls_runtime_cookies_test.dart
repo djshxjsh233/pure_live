@@ -4,10 +4,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/core/common/hls_session_cookies.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
-import 'package:pure_live/recorder/services/hls_body_reader.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_pool.dart';
-import 'package:pure_live/recorder/services/hls_upstream_client.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
+import 'package:pure_live/player/relay/hls_body_reader.dart';
+import 'package:pure_live/player/relay/hls_prefetch_pool.dart';
+import 'package:pure_live/player/relay/hls_upstream_client.dart';
 
 void main() {
   for (final foreign in [false, true]) {

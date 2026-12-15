@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_retained_window.dart';
+import 'package:pure_live/player/relay/hls_retained_window.dart';
 
 final source = Uri.parse('https://media.example/live/index.m3u8');
 String playlist(int first, int count, {String context = '', bool end = false}) =>

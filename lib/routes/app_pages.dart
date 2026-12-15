@@ -34,13 +34,11 @@ import 'package:pure_live/modules/account/huya/huya_cookie_page.dart';
 import 'package:pure_live/modules/account/douyu/douyu_cookie_page.dart';
 import 'package:pure_live/modules/account/douyu/douyu_cookie_binding.dart';
 import 'package:pure_live/modules/area_rooms/area_rooms_binding.dart';
-import 'package:pure_live/recorder/pages/recorder/recorder_page.dart';
 import 'package:pure_live/modules/account/bilibili/qr_login_page.dart';
 import 'package:pure_live/modules/live_play/pages/live_play_page.dart';
 import 'package:pure_live/modules/account/bilibili/bilibili_bings.dart';
 import 'package:pure_live/modules/account/bilibili/web_login_page.dart';
 import 'package:pure_live/modules/account/huya/huya_cookie_binding.dart';
-import 'package:pure_live/recorder/pages/recorder/recorder_binding.dart';
 import 'package:pure_live/modules/remote_receiver/remote_sync_page.dart';
 import 'package:pure_live/modules/account/douyin/douyin_cookie_page.dart';
 import 'package:pure_live/modules/remote_receiver/remote_sync_binding.dart';
@@ -49,8 +47,6 @@ import 'package:pure_live/modules/multiview/bindings/multiview_binding.dart';
 import 'package:pure_live/modules/account/douyin/douyin_cookie_binding.dart';
 import 'package:pure_live/modules/account/kuaishou/kuaishou_cookie_page.dart';
 import 'package:pure_live/modules/account/kuaishou/kuaishou_cookie_binding.dart';
-import 'package:pure_live/recorder/pages/record_settings/record_settings_page.dart';
-import 'package:pure_live/recorder/pages/record_settings/record_settings_binding.dart';
 
 
 class AppPages {
@@ -165,12 +161,6 @@ class AppPages {
       bindings: [GistBackupBinding()],
     ),
 
-    GetPage(name: RoutePath.kRecordPage, page: _smoothPage(() => const RecorderPage()), bindings: [RecorderBinding()]),
-    GetPage(
-      name: RoutePath.kRecordSettings,
-      page: _smoothPage(() => const RecordSettingsPage()),
-      bindings: [RecordSettingsBinding()],
-    ),
     GetPage(name: RoutePath.kWebSearch, page: _smoothPage(() => const WebSearchPage()), bindings: [WebSearchBinding()]),
 
     GetPage(

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_http_body_metadata.dart';
-import 'package:pure_live/recorder/services/hls_retained_window.dart';
+import 'package:pure_live/player/relay/hls_http_body_metadata.dart';
+import 'package:pure_live/player/relay/hls_retained_window.dart';
 
 void main() {
   test('whole and decompressed responses retain only replayable metadata', () {

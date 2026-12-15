@@ -14,11 +14,10 @@ import 'package:pure_live/common/utils/hive_pref_util.dart';
 import 'package:pure_live/core/common/web_socket_util.dart';
 import 'package:pure_live/common/global/platform_utils.dart';
 import 'package:pure_live/common/global/initial_services.dart';
-import 'package:pure_live/recorder/ffmpeg/ffmpeg_manager.dart';
 import 'package:windows_single_instance/windows_single_instance.dart';
 import 'package:pure_live/common/global/platform/mobile_manager.dart';
 import 'package:pure_live/common/global/platform/desktop_manager.dart';
-import 'package:pure_live/recorder/services/recorder_proxy_routing.dart';
+import 'package:pure_live/player/relay/relay_proxy_routing.dart';
 import 'package:pure_live/common/services/settings/backup_controller.dart';
 import 'package:pure_live/common/utils/windows_multi_instance_launcher.dart';
 import 'package:pure_live/common/services/utils/settings_upgrade_migration.dart';
@@ -91,7 +90,7 @@ class AppInitializer {
       final restored = await Get.find<BackupController>().recoverAndDelete(File(configFilePath));
       log('Windows multi-instance settings ${restored ? 'restored' : 'restore failed'}: $configFilePath');
     }
-    configureRecorderProxyRouting((_) {
+    configureRelayProxyRouting((_) {
       final proxy = SettingsService.to.proxy;
       return buildProxyDirective(
         enabled: proxy.enableAppProxy.v,
@@ -117,11 +116,6 @@ class AppInitializer {
         );
       },
     );
-    // Android FFmpegKit must begin native initialization during application
-    // startup. Deferring it until after the first frame reintroduced the
-    // upstream-recorded I/O failure on the first recording attempt. Keep this
-    // non-blocking; FFmpegService awaits the same idempotent future at use.
-    if (shouldStartRecorderPrewarmImmediately(mobile: PlatformUtils.isMobile)) _startFFmpegPrewarm();
     _initSmartDialog();
     initRefresh();
 
@@ -138,16 +132,6 @@ class AppInitializer {
     _isInitialized = true;
   }
 
-  void _startFFmpegPrewarm() {
-    unawaited(
-      FFmpegManager.to.initialize().catchError((Object error, StackTrace stackTrace) {
-        log('FFmpeg prewarm failed: $error', stackTrace: stackTrace);
-      }),
-    );
-  }
-
-  @visibleForTesting
-  static bool shouldStartRecorderPrewarmImmediately({required bool mobile}) => mobile;
 
   Future<void> _initWindowsSingleInstance(List<String> args, String instanceId) async {
     if (!Platform.isWindows) return;

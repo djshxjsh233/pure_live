@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/core/common/hls_master_selection.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_plan.dart';
+import 'package:pure_live/player/relay/hls_prefetch_plan.dart';
 
 const selectedFixtureMaster =
     '#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-INDEPENDENT-SEGMENTS\n'

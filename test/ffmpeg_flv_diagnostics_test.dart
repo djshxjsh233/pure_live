@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/ffmpeg_flv_input_relay.dart';
+import 'package:pure_live/player/relay/flv_input_relay.dart';
 
 const header = <int>[0x46, 0x4c, 0x56, 1, 5, 0, 0, 0, 9, 0, 0, 0, 0];
 const tag = <int>[9, 0, 0, 3, 0, 0, 1, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 14];

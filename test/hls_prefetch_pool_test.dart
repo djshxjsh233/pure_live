@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_prefetch_pool.dart';
+import 'package:pure_live/player/relay/hls_prefetch_pool.dart';
 
 HlsPrefetchPool memoryPool({int entries = 8, int concurrent = 6, int readers = 8, int bytes = 1024}) => HlsPrefetchPool(
   createDirectory: () => throw StateError('Unexpected disk'),

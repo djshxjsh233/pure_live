@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/common/services/settings/log_controller.dart';
 import 'package:pure_live/get/get.dart';
-import 'package:pure_live/recorder/services/ffmpeg_hls_input_relay.dart';
+import 'package:pure_live/player/relay/hls_input_relay.dart';
 
 void main() {
   setUp(() => Get.put<LogController>(_QuietLog()));

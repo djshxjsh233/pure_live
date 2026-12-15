@@ -14,7 +14,6 @@ import 'package:pure_live/common/global/initialized.dart';
 import 'package:pure_live/player/models/player_engine.dart';
 import 'package:pure_live/modules/popular/popular_page.dart';
 import 'package:pure_live/modules/favorite/favorite_page.dart';
-import 'package:pure_live/recorder/pages/recorder/recorder_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -36,7 +35,6 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
     HomeMenu.favorites: FavoritePage(),
     HomeMenu.popular: PopularPage(),
     HomeMenu.areas: AreasPage(),
-    HomeMenu.record: RecorderPage(),
   };
 
   @override
@@ -81,10 +79,6 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
         return;
       }
       List<String> value = List<String>.from(v as List);
-      final bool isTablet = Get.width > 680;
-      if (isTablet) {
-        value = value.where((id) => id != HomeMenu.record.id).toList();
-      }
       if (value.isEmpty) {
         setState(() {
           _selectedIndex = -1;
@@ -131,10 +125,6 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
 
   void _syncInitialIndex() {
     List<String> activeIds = SettingsService.to.app.savedMenuIds.v;
-    final bool isTablet = Get.width > 680;
-    if (isTablet) {
-      activeIds = activeIds.where((id) => id != HomeMenu.record.id).toList();
-    }
     if (activeIds.isNotEmpty) {
       final firstMenu = HomeMenu.fromId(activeIds.first);
       if (firstMenu != null) {
@@ -179,17 +169,12 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
           return Obx(() {
             final activeMenuIds = List<String>.from(SettingsService.to.app.savedMenuIds.v);
             List<String> tabletActiveMenuIds = List.from(activeMenuIds);
-            if (isTablet) {
-              tabletActiveMenuIds.remove(HomeMenu.record.id);
-            }
 
             int adjustedIndex = _selectedIndex;
             Widget currentWidget = const SizedBox.shrink();
 
             if (tabletActiveMenuIds.isNotEmpty) {
-              if (adjustedIndex < 0 ||
-                  adjustedIndex >= HomeMenu.values.length ||
-                  (isTablet && HomeMenu.values[adjustedIndex] == HomeMenu.record)) {
+              if (adjustedIndex < 0 || adjustedIndex >= HomeMenu.values.length) {
                 final fallbackMenu = HomeMenu.fromId(tabletActiveMenuIds.first);
                 if (fallbackMenu != null) {
                   adjustedIndex = fallbackMenu.index;
@@ -213,7 +198,6 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
                     body: currentWidget,
                     index: adjustedIndex,
                     activeMenuIds: tabletActiveMenuIds,
-                    showRecord: activeMenuIds.contains(HomeMenu.record.id),
                     onDestinationSelected: onDestinationSelected,
                   );
           });

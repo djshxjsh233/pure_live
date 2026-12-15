@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_media_spool.dart';
+import 'package:pure_live/player/relay/hls_media_spool.dart';
 
 void main() {
   test('small body is inaccessible before seal and stays in bounded memory', () async {

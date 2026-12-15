@@ -64,7 +64,7 @@ void main() {
     final recipe = _Recipe('engine');
     addTearDown(f.manager.dispose);
     await f.manager.playSource(recipe.source, room: f.room, sourceSelection: _quality('high'));
-    await f.manager.switchEngine(PlayerEngine.fijk, isManual: true);
+    await f.manager.switchEngine(PlayerEngine.media3, isManual: true);
     expect(f.players.length, 2);
     expect(recipe.opened, 2);
     expect(recipe.closed, [1]);
@@ -195,7 +195,7 @@ void main() {
     final f = _Fixture(
       create: (engine) => OwnedSourceTestPlayer(
         engine,
-        (_) => engine == PlayerEngine.fijk
+        (_) => engine == PlayerEngine.media3
             ? PlayerException(message: 'fixture failure', type: PlayerErrorType.codec)
             : null,
       ),
@@ -204,7 +204,7 @@ void main() {
     final recipe = _Recipe('failure');
     await f.manager.playSource(recipe.source, room: f.room);
     final old = f.manager.currentSourceCommit!;
-    await expectLater(f.manager.switchEngine(PlayerEngine.fijk), throwsA(isA<PlayerException>()));
+    await expectLater(f.manager.switchEngine(PlayerEngine.media3), throwsA(isA<PlayerException>()));
     expect(recipe.closed, [2]);
     expect(f.manager.currentSourceCommit, same(old));
     expect(f.players.first.disposeCalls, 0);
@@ -388,7 +388,7 @@ class _Fixture {
       },
       fallbackManager: EngineFallbackManager(
         defaultEngine: PlayerEngine.mediaKit,
-        supportedEngines: [PlayerEngine.mediaKit, PlayerEngine.fijk],
+        supportedEngines: [PlayerEngine.mediaKit, PlayerEngine.media3],
       ),
       lineManager: LineFallbackManager(),
       transientLiveRetryDelays: const [],

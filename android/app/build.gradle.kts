@@ -53,6 +53,16 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         manifestPlaceholders["appLabel"] = "纯粹直播"
     }
 
+    packaging {
+        jniLibs {
+            // Compress native libraries inside the APK (extracted on
+            // install). The bundled mpv/ffmpeg .so files are ~90 MB raw and
+            // deflate to roughly half, which is the single biggest APK-size
+            // win available without dropping features.
+            useLegacyPackaging = true
+        }
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {

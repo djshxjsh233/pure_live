@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/hls_retained_manifest.dart';
-import 'package:pure_live/recorder/services/hls_retained_window.dart';
+import 'package:pure_live/player/relay/hls_retained_manifest.dart';
+import 'package:pure_live/player/relay/hls_retained_window.dart';
 
 final source = Uri.parse('https://media.example/live/index.m3u8');
 String media(String ranges, {int first = 0, int count = 3}) =>

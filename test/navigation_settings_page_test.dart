@@ -53,7 +53,7 @@ void main() {
     expect(() => reorderable.onReorderItem!(0, 4), returnsNormally);
     expect(app.savedMenuIds, [HomeMenu.favorites.id]);
 
-    final hiddenRow = find.byKey(ValueKey(HomeMenu.record.id));
+    final hiddenRow = find.byKey(ValueKey(HomeMenu.popular.id));
     expect(find.descendant(of: hiddenRow, matching: find.byType(ReorderableDragStartListener)), findsNothing);
     final onlyVisibleRow = find.byKey(ValueKey(HomeMenu.favorites.id));
     expect(find.descendant(of: onlyVisibleRow, matching: find.byType(ReorderableDragStartListener)), findsNothing);
@@ -65,9 +65,9 @@ void main() {
     await _pumpNavigationSettings(tester, english: english, size: const Size(420, 800));
 
     final reorderable = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-    reorderable.onReorderItem!(0, 3);
+    reorderable.onReorderItem!(0, 2);
     await tester.pump();
-    expect(app.savedMenuIds, [HomeMenu.popular.id, HomeMenu.areas.id, HomeMenu.favorites.id, HomeMenu.record.id]);
+    expect(app.savedMenuIds, [HomeMenu.popular.id, HomeMenu.areas.id, HomeMenu.favorites.id]);
 
     app.savedMenuIds.value = [HomeMenu.favorites.id];
     await tester.pump();

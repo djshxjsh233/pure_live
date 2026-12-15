@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/recorder/services/ffmpeg_flv_input_relay.dart';
+import 'package:pure_live/player/relay/flv_input_relay.dart';
 
 const _header = <int>[0x46, 0x4c, 0x56, 1, 5, 0, 0, 0, 9, 0, 0, 0, 0];
 List<int> _tag(List<int> payload) => [

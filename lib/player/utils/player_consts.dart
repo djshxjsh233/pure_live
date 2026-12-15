@@ -7,17 +7,11 @@ class PlayerConsts {
   static const Map<String, PlayerEngine> engines = {
     'media3': PlayerEngine.media3,
     'mpv': PlayerEngine.mediaKit,
-    'ijk': PlayerEngine.fijk,
-    'exo': PlayerEngine.exo,
-    'fvp': PlayerEngine.fvp,
   };
 
   static const Map<String, String> names = {
     'media3': 'player_media3',
     'mpv': 'player_mpv',
-    'ijk': 'player_ijk',
-    'exo': 'player_exo',
-    'fvp': 'player_fvp',
   };
 
   static String getKeyByI18nKey(String i18nKey) {

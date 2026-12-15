@@ -45,7 +45,6 @@ import 'package:pure_live/player/utils/pip_window_widget.dart';
 import 'package:pure_live/player/core/live_audio_service.dart';
 import 'package:pure_live/common/utils/latest_async_value_queue.dart';
 import 'package:pure_live/player/adapters/player_adapter_factory.dart';
-import 'package:pure_live/player/adapters/fvp_adapter.dart';
 import 'package:pure_live/player/interface/media_kit_player_accessor.dart';
 import 'package:pure_live/player/utils/media_kit_content_probe.dart';
 import 'package:pure_live/modules/live_play/controllers/player_state.dart';
@@ -213,7 +212,6 @@ class PlayerManager {
   final Duration videoFrameStallTimeout;
   final Duration recoveryBudgetResetDelay;
   final List<Duration> transientLiveRetryDelays;
-  final Duration fvpBackgroundRecreateAfter;
   final Duration idlePlayerReleaseDelay;
   final bool enableActiveContentProbe;
 
@@ -255,7 +253,6 @@ class PlayerManager {
   int _bufferingRecoveryRevision = 0;
   int _playingRecoveryRevision = 0;
   final Set<_PlaybackSuspensionReason> _playbackSuspensions = <_PlaybackSuspensionReason>{};
-  DateTime? _lifecycleHiddenAt;
   Timer? _continuityTimer;
   Timer? _bufferingStallTimer;
   Timer? _videoFrameStallTimer;
@@ -306,14 +303,6 @@ class PlayerManager {
     this.videoFrameStallTimeout = const Duration(seconds: 10),
     this.recoveryBudgetResetDelay = const Duration(seconds: 30),
     this.transientLiveRetryDelays = const <Duration>[Duration(milliseconds: 750), Duration(seconds: 2)],
-    // FVP's native renderer keeps writing into the surface Android dropped while
-    // the app was hidden and its live stream does not come back either, so only a
-    // fresh player restores the room. Short app switches stay untouched.
-    // Zero: any real background stay that created a pause token recreates the
-    // fvp player on return. Texture-only restore proved unreliable on device
-    // (black picture, live audio/danmaku), and fvp has no frame-progress
-    // signal for the stall watchdog to catch it afterwards.
-    this.fvpBackgroundRecreateAfter = Duration.zero,
     this.idlePlayerReleaseDelay = const Duration(seconds: 45),
     this.windowsHuyaProactiveRefreshInterval = const Duration(seconds: 40),
     // media_kit's screenshot path temporarily detaches the Android hardware
@@ -549,7 +538,6 @@ class PlayerManager {
       _playbackRequested = true;
     }
     final token = (sessionId: _sessionId, intentRevision: _playbackIntentRevision);
-    if (reason == _PlaybackSuspensionReason.lifecycle) _lifecycleHiddenAt = DateTime.now();
     _playbackSuspensions.add(reason);
     _cancelContinuityRecovery();
     _cancelVideoFrameStallRecovery();
@@ -575,25 +563,6 @@ class PlayerManager {
         !_playbackSuspensions.remove(reason)) {
       return false;
     }
-    if (reason == _PlaybackSuspensionReason.lifecycle) {
-      final hiddenAt = _lifecycleHiddenAt;
-      _lifecycleHiddenAt = null;
-      if (hiddenAt != null &&
-          player.engine == PlayerEngine.fvp &&
-          DateTime.now().difference(hiddenAt) >= fvpBackgroundRecreateAfter) {
-        // FVP cannot survive a background stay: it keeps rendering into the
-        // surface the system dropped, and reopening the source alone leaves the
-        // picture black (verified on device). Replacing the player reaches the
-        // one state that works there - the state a process restart reaches.
-        // Marked manual so a command that raced the resume cannot cancel it.
-        unawaited(
-          _enqueuePlayerLifecycle(
-            () => _switchEngineInternal(player.engine, isManual: true, forceRecreate: true, openCurrentSource: true),
-          ),
-        );
-        return true;
-      }
-    }
     if (_playbackSuspensions.isNotEmpty || isPlayingNow || player.isPlayingNow) {
       _restoreVideoOutputAfterForeground(player);
       return true;
@@ -607,29 +576,12 @@ class PlayerManager {
   }
 
   /// Re-asserts a native video output whose presentation surface the operating
-  /// system replaced while the application was hidden.
-  ///
-  /// Engines that own their surface through the engine's surface producer API
-  /// are re-bound by the engine itself. Adapters still using the legacy
-  /// Android `SurfaceTexture` entry point are not notified at all, so their
-  /// renderer keeps writing into an abandoned buffer queue: the room shows
-  /// black video with live audio and only recovers by restarting the process.
-  /// A failure inside the adapter is surfaced as a texture error instead, which
-  /// routes the room through the normal source/engine recovery pipeline.
-  /// Foreground restore for stays too short to create a lifecycle pause,
-  /// and for partial occlusions (notification shade, PiP/floating window)
-  /// that only report inactive. Texture-only restore proved unreliable on
-  /// device for fvp: the picture stayed black with live audio/danmaku and
-  /// no frame-progress signal exists to catch it. Replacing the player is
-  /// the state that recovers, so recreate it and reopen the current source.
+  /// system replaced while the application was hidden (background stay,
+  /// notification shade, PiP/floating window return).
   Future<void> restoreVideoOutputAfterForeground() async {
     final player = _currentPlayer;
-    if (player == null || player.engine != PlayerEngine.fvp) return;
-    if (_disposed || _isClosing || _runtimeAudioOnly || !_videoPresentationVisible) return;
-    if (!_playbackRequested && !player.isPlayingNow) return;
-    await _enqueuePlayerLifecycle(
-      () => _switchEngineInternal(player.engine, isManual: true, forceRecreate: true, openCurrentSource: true),
-    );
+    if (player == null) return;
+    _restoreVideoOutputAfterForeground(player);
   }
 
   void _restoreVideoOutputAfterForeground(UnifiedPlayer player) {
@@ -1184,13 +1136,6 @@ class PlayerManager {
     bool audioOnly = false,
     bool suppressAudioOutput = false,
   }) async {
-    // Never build a native player while mdk is still tearing one down. The
-    // fvp plugin's dispose() is awaitable for exactly this reason: a teardown
-    // that races a fresh player leaves it with no video output (audio only,
-    // until the process restarts). The engine switch creates its replacement
-    // before destroying the previous player, so this gate is what closes that
-    // window for every engine, not just fvp.
-    await FvpAdapter.awaitPendingTeardown();
     final player = await _playerCreator(engine);
     try {
       if (player is AudioOutputSuppressionAwarePlayer) {
@@ -3716,7 +3661,7 @@ class PlayerManager {
     }
 
     // The native player is the only fit owner for ordinary frames. media_kit,
-    // FijkPlayer and BetterPlayer already size their texture/surface from the
+    // The native engines already size their surface from the
     // decoded frame. Wrapping that view in another aspect-ratio FittedBox made
     // a transient 16:9 manager snapshot multiply with the native 9:16 fit and
     // produced the persistent narrow-strip portrait regression.

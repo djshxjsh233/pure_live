@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/core/common/hls_source_query_policy.dart';
 import 'package:pure_live/player/core/playback_source_transport.dart';
 import 'package:pure_live/player/core/playback_proxy_policy.dart';
-import 'package:pure_live/recorder/services/recorder_proxy_routing.dart';
+import 'package:pure_live/player/relay/relay_proxy_routing.dart';
 
 const source = 'https://cdn.example/live/master.m3u8?token=fixture';
 final policy = HlsSourceQueryPolicy.fromSource(Uri.parse(source));
@@ -252,7 +252,7 @@ void main() {
     });
     // No registered app settings means direct media. The independent recording
     // callback must never see this playback request.
-    configureRecorderProxyRouting((_) => throw StateError('recording proxy used for playback'));
+    configureRelayProxyRouting((_) => throw StateError('recording proxy used for playback'));
     final url = 'http://127.0.0.1:${upstream.port}/live/master.m3u8?token=fixture';
     final owner = PlaybackSourceTransport();
     final client = HttpClient()..findProxy = (_) => 'DIRECT';
@@ -294,7 +294,7 @@ void main() {
     } finally {
       client.close(force: true);
       await owner.close();
-      configureRecorderProxyRouting(null);
+      configureRelayProxyRouting(null);
       await upstream.close(force: true);
       await subscription.cancel();
     }

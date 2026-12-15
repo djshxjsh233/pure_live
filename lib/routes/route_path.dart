@@ -97,11 +97,8 @@ class RoutePath {
   static const kKuaishouCookie = "/kuaishou_cookie";
 
 
-  static const kRecordPage = "/record_mannager";
 
-  static const kRecordSettings = "/record_settings";
 
-  static const kRecordHistory = "/record_history";
 
   static const kWebSearch = "/web_search";
 

@@ -145,14 +145,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.1"
-  better_player_plus:
-    dependency: "direct main"
-    description:
-      name: better_player_plus
-      sha256: "49c02ec4d975cf0da3f55c3bf07a4eb3eeab2b417790d8fa3e29a77947cb02f1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.4.1"
   bonsoir:
     dependency: "direct main"
     description:
@@ -633,14 +625,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.2"
-  ffmpeg_kit_extended_flutter:
-    dependency: "direct main"
-    description:
-      name: ffmpeg_kit_extended_flutter
-      sha256: cde6cba6e3d31238ee19172ada1057bf16540510485358f5fd73e5cd1abff089
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.2"
   file:
     dependency: "direct main"
     description:
@@ -927,23 +911,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_widget_from_html_core:
-    dependency: transitive
-    description:
-      name: flutter_widget_from_html_core
-      sha256: "530f2e3cc57be1a00f8bfae1b0000064e8a6df0cf1fb4d48a80f85afde9b39b7"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.17.4"
-  flv_lzc:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: HEAD
-      resolved-ref: "162030d642857109048a8e6858d502b8d73c754a"
-      url: "https://github.com/liuchuancong/flv_lzc.git"
-    source: git
-    version: "1.0.4+purelive.2"
   font_awesome_flutter:
     dependency: "direct main"
     description:
@@ -960,13 +927,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.0"
-  fvp:
-    dependency: "direct main"
-    description:
-      path: "third_party/fvp"
-      relative: true
-    source: path
-    version: "0.38.1"
   get_it:
     dependency: transitive
     description:
@@ -2219,46 +2179,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.4.3"
-  video_player:
-    dependency: transitive
-    description:
-      name: video_player
-      sha256: "8c837b570dccb9ae6ff73d2e0b03c7e708bfefd3bd1194faa7f3e7f200dfc399"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.14.0"
-  video_player_android:
-    dependency: transitive
-    description:
-      name: video_player_android
-      sha256: d27054dea34d748a44f06d433a57005d2aac69944485b0abbaed3303dbcfa3f1
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.12.2"
-  video_player_avfoundation:
-    dependency: transitive
-    description:
-      name: video_player_avfoundation
-      sha256: "2fc56e537324a19eb649fca991aa308ac961b5406292876fa657b062de461fd8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.12.0"
-  video_player_platform_interface:
-    dependency: transitive
-    description:
-      name: video_player_platform_interface
-      sha256: "92c0fbabe20c788e71fd10d26cea998d0d253282e65d145aed0818731cf593ce"
-      url: "https://pub.dev"
-    source: hosted
-    version: "6.9.0"
-  video_player_web:
-    dependency: transitive
-    description:
-      name: video_player_web
-      sha256: "9f3c00be2ef9b76a95d94ac5119fb843dca6f2c69e6c9968f6f2b6c9e7afbdeb"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.0"
   visibility_detector:
     dependency: transitive
     description:
