@@ -4,7 +4,7 @@ import 'package:pure_live/common/services/settings/danmaku_settings_controller.d
 
 void main() {
   group('danmaku settings', () {
-    test('adaptive FPS bounds barrage work without lowering the app display mode', () {
+    test('adaptive FPS follows the system display maximum', () {
       const display = DisplayModeInfo(
         enabled: true,
         currentRefreshRate: 120,
@@ -13,8 +13,8 @@ void main() {
         supportedRefreshRates: [60, 120, 144],
       );
 
-      expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display), 60);
-      expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display, pip: true), 30);
+      expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display), 144);
+      expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display, pip: true), 144);
     });
 
     test('adaptive FPS still follows a display below its renderer ceiling', () {
@@ -27,7 +27,7 @@ void main() {
       );
 
       expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display), 50);
-      expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display, pip: true), 30);
+      expect(DanmakuSettingsController.resolveAdaptiveDanmakuFps(display, pip: true), 50);
     });
 
     test('uses compact defaults for an older backup', () {

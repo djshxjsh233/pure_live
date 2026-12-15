@@ -422,7 +422,7 @@ void main() {
     SettingsService.to.fav.favoriteRooms.v = [
       _room().copyWith(tagIds: ['keep']),
     ];
-    c.selectStatusIndex(2);
+    c.selectStatusIndex(1);
     await _drain(tester, c.source);
     expect(SettingsService.to.fav.favoriteRooms.v.single.tagIds, ['keep']);
     expect(c.tabOnlineIndex.value, 1);
