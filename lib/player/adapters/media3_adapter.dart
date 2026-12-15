@@ -47,7 +47,7 @@ class Media3Adapter
   final _completeSubject = BehaviorSubject<bool>.seeded(false);
   final _widthSubject = BehaviorSubject<int?>.seeded(null);
   final _heightSubject = BehaviorSubject<int?>.seeded(null);
-  final _frameSubject = BehaviorSubject<int>.seeded(0);
+  final _frameSubject = PublishSubject<int>();
 
   // AspectRatioFrameLayout resize modes.
   static int _resizeMode(BoxFit fit) => switch (fit) {

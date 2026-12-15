@@ -50,6 +50,7 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
         var view: PlayerView? = null
         var fit: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT
         private var frameCount = 0
+        private var lastFrameEmitMs = 0L
 
         private fun buildPlayer(): ExoPlayer {
             val loadControl = DefaultLoadControl.Builder()
@@ -59,6 +60,16 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
             val exo = ExoPlayer.Builder(context!!)
                 .setLoadControl(loadControl)
                 .build()
+            // Per-frame heartbeat (throttled to 1/s) for the manager's
+            // video-frame stall watchdog; first-frame alone would look stalled.
+            exo.setVideoFrameMetadataListener { _, _, _, _ ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastFrameEmitMs >= 1000) {
+                    lastFrameEmitMs = now
+                    frameCount++
+                    emit("frame", mapOf("count" to frameCount))
+                }
+            }
             exo.addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(state: Int) {
                     val name = when (state) {
