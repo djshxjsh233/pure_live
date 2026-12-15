@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -26,9 +27,14 @@ class Media3Adapter
         VideoFitAwarePlayer,
         SourceTransitionAwarePlayer,
         AudioOutputSuppressionAwarePlayer,
-        VideoFrameProgressAwarePlayer {
-  static const MethodChannel _channel = MethodChannel('pure_live/native_media3');
-  static const EventChannel _eventChannel = EventChannel('pure_live/native_media3_events');
+        VideoFrameProgressAwarePlayer,
+        VideoOutputRestorablePlayer {
+  static const MethodChannel _channel = MethodChannel(
+    'pure_live/native_media3',
+  );
+  static const EventChannel _eventChannel = EventChannel(
+    'pure_live/native_media3_events',
+  );
   static const String _viewType = 'pure_live/native_media3';
 
   int? _playerId;
@@ -64,7 +70,9 @@ class Media3Adapter
     if (_initialized) return;
     _isAudioOnly = audioOnly;
     _playerId = await _channel.invokeMethod<int>('create');
-    _eventSubscription = _eventChannel.receiveBroadcastStream().listen(_onNativeEvent);
+    _eventSubscription = _eventChannel.receiveBroadcastStream().listen(
+      _onNativeEvent,
+    );
     _initialized = true;
     _stateSubject.add(PlayerState.initialized);
   }
@@ -81,7 +89,9 @@ class Media3Adapter
             _stateSubject.add(PlayerState.buffering);
           case 'ready':
             _loadingSubject.add(false);
-            _stateSubject.add(_playingSubject.value ? PlayerState.playing : PlayerState.ready);
+            _stateSubject.add(
+              _playingSubject.value ? PlayerState.playing : PlayerState.ready,
+            );
           case 'ended':
             _completeSubject.add(true);
             _stateSubject.add(PlayerState.completed);
@@ -116,7 +126,11 @@ class Media3Adapter
         final message = raw['message']?.toString() ?? 'Media3 playback error';
         final classification = PlayerErrorClassifier.classify(message);
         _safeAddError(
-          PlayerException(message: message, type: classification.type, code: raw['code']?.toString()),
+          PlayerException(
+            message: message,
+            type: classification.type,
+            code: raw['code']?.toString(),
+          ),
         );
     }
   }
@@ -177,11 +191,50 @@ class Media3Adapter
       return const SizedBox.shrink();
     }
     if (fit != null) _videoFit = fit;
-    return AndroidView(
+    // Hybrid composition: the PlayerView/SurfaceView lives in the real
+    // Android view hierarchy, so surface destroy/recreate on
+    // backgrounding follows the normal Android lifecycle instead of a
+    // virtual-display texture that can go stale (frozen picture, live
+    // audio after a long background stay).
+    return PlatformViewLink(
       viewType: _viewType,
-      creationParams: {'playerId': _playerId, 'fit': _resizeMode(_videoFit)},
-      creationParamsCodec: const StandardMessageCodec(),
+      surfaceFactory: (context, controller) => AndroidViewSurface(
+        controller: controller as AndroidViewController,
+        gestureRecognizers: const {},
+        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+      ),
+      onCreatePlatformView: (params) {
+        return PlatformViewsService.initExpensiveAndroidView(
+            id: params.id,
+            viewType: _viewType,
+            layoutDirection: TextDirection.ltr,
+            creationParams: {
+              'playerId': _playerId,
+              'fit': _resizeMode(_videoFit),
+            },
+            creationParamsCodec: const StandardMessageCodec(),
+            onFocus: () => params.onFocusChanged(true),
+          )
+          ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
+          ..create();
+      },
     );
+  }
+
+  @override
+  Future<void> restoreVideoOutput() async {
+    if (_disposed || _playerId == null || _isAudioOnly) return;
+    _loadingSubject.add(true);
+    try {
+      await _invoke('restoreVideoOutput');
+    } catch (e) {
+      _safeAddError(
+        PlayerException(
+          message: 'Media3 restoreVideoOutput failed: $e',
+          type: PlayerErrorType.lifecycle,
+        ),
+      );
+    }
   }
 
   @override
@@ -189,12 +242,18 @@ class Media3Adapter
     if (_videoFit == fit) return;
     _videoFit = fit;
     if (_playerId != null) {
-      unawaited(_channel.invokeMethod<void>('setFit', {'id': _playerId, 'fit': _resizeMode(fit)}));
+      unawaited(
+        _channel.invokeMethod<void>('setFit', {
+          'id': _playerId,
+          'fit': _resizeMode(fit),
+        }),
+      );
     }
   }
 
   @override
-  void setAudioOutputSuppressed(bool suppressed) => _audioOutputSuppressed = suppressed;
+  void setAudioOutputSuppressed(bool suppressed) =>
+      _audioOutputSuppressed = suppressed;
 
   Future<void> _invoke(String method, [Map<String, dynamic>? extra]) async {
     if (_playerId == null || _disposed) return;
@@ -250,7 +309,8 @@ class Media3Adapter
   }
 
   @override
-  Future<void> setVolume(double volume) => _invoke('setVolume', {'volume': volume});
+  Future<void> setVolume(double volume) =>
+      _invoke('setVolume', {'volume': volume});
 
   @override
   bool get isInitialized => _initialized;

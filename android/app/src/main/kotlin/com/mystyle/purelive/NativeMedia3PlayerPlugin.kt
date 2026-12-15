@@ -49,6 +49,9 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
         val player: ExoPlayer = buildPlayer()
         var view: PlayerView? = null
         var fit: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT
+        private var lastUrl: String? = null
+        private var lastHeaders: Map<String, String> = emptyMap()
+        private var lastAudioOnly: Boolean = false
         private var frameCount = 0
         private var lastFrameEmitMs = 0L
 
@@ -124,6 +127,9 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
         }
 
         fun setDataSource(url: String, headers: Map<String, String>, audioOnly: Boolean) {
+            lastUrl = url
+            lastHeaders = headers
+            lastAudioOnly = audioOnly
             val httpFactory = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(10000)
@@ -149,7 +155,12 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
                 .build()
             player.setMediaSource(mediaSourceFactory.createMediaSource(mediaItem))
             setAudioOnly(audioOnly)
+            // Rebind the view before prepare so the decoder is created
+            // against the current SurfaceView surface, not a stale one
+            // left over from before backgrounding/occlusion.
+            rebindSurface()
             player.prepare()
+            player.seekToDefaultPosition()
             player.playWhenReady = true
         }
 
@@ -158,6 +169,27 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
                 .buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
                 .build()
+        }
+
+        fun rebindSurface() {
+            val v = view ?: return
+            v.player = null
+            v.player = player
+            applyFit()
+        }
+
+        /**
+         * Foreground return after the OS destroyed/replaced the surface:
+         * audio keeps playing but the decoder renders into a dead surface
+         * and the picture stays frozen. Rebind the view and reload the
+         * stream so a fresh decoder attaches to the new surface at the
+         * live edge.
+         */
+        fun restoreVideoOutput() {
+            val url = lastUrl ?: return
+            if (url.isBlank()) return
+            rebindSurface()
+            setDataSource(url, lastHeaders, lastAudioOnly)
         }
 
         fun applyFit() {
@@ -234,6 +266,16 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
                 playerView.player = native.player
                 native.applyFit()
             }
+            playerView.addOnAttachStateChangeListener(
+                object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {
+                        val n = players[playerId] ?: return
+                        if (n.view === playerView) n.rebindSurface()
+                    }
+
+                    override fun onViewDetachedFromWindow(v: View) {}
+                },
+            )
         }
 
         override fun getView(): View = playerView
@@ -265,6 +307,10 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
                         headers,
                         call.argument<Boolean>("audioOnly") ?: false,
                     )
+                    result.success(null)
+                }
+                "restoreVideoOutput" -> {
+                    requirePlayer(call).restoreVideoOutput()
                     result.success(null)
                 }
                 "play" -> {

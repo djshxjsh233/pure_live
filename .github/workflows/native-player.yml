@@ -65,10 +65,10 @@ jobs:
         run: |
           flutter build apk --release --target-platform android-arm64 --split-per-abi
           ls -lh build/app/outputs/flutter-apk/
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk PureLive-3.1.6-4105-android-arm64-v8a-release.apk
-          sha256sum PureLive-3.1.6-4105-android-arm64-v8a-release.apk > PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk PureLive-3.1.7-4106-android-arm64-v8a-release.apk
+          sha256sum PureLive-3.1.7-4106-android-arm64-v8a-release.apk > PureLive-3.1.7-4106-android-arm64-v8a-release.apk.sha256
           echo "## APK sizes" >> "$GITHUB_STEP_SUMMARY"
-          ls -lh build/app/outputs/flutter-apk/*.apk PureLive-3.1.6-4105-android-arm64-v8a-release.apk >> "$GITHUB_STEP_SUMMARY"
+          ls -lh build/app/outputs/flutter-apk/*.apk PureLive-3.1.7-4106-android-arm64-v8a-release.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: pure-live-native-player-apk
@@ -77,8 +77,8 @@ jobs:
         with:
           name: pure-live-release-apk
           path: |
-            PureLive-3.1.6-4105-android-arm64-v8a-release.apk
-            PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256
+            PureLive-3.1.7-4106-android-arm64-v8a-release.apk
+            PureLive-3.1.7-4106-android-arm64-v8a-release.apk.sha256
 
   emulator-test:
     needs: build
@@ -161,10 +161,14 @@ jobs:
             sleep 60
             adb exec-out screencap -p > evidence/08-room-playing-180s.png
             adb shell input keyevent 3
-            sleep 5
+            sleep 120
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 8
             adb exec-out screencap -p > evidence/09-after-background.png
+            sleep 10
+            adb exec-out screencap -p > evidence/09b-after-background-later.png
+            md5sum evidence/09-after-background.png evidence/09b-after-background-later.png > evidence/background-frame-md5.txt
+            cat evidence/background-frame-md5.txt
             adb shell input keyevent 4
             sleep 4
             adb exec-out screencap -p > evidence/10-back-to-list.png
@@ -199,13 +203,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -lh release/
-          gh release create v3.1.6-4105 \
-            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk \
-            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256 \
+          gh release create v3.1.7-4106 \
+            release/PureLive-3.1.7-4106-android-arm64-v8a-release.apk \
+            release/PureLive-3.1.7-4106-android-arm64-v8a-release.apk.sha256 \
             --repo ${{ github.repository }} \
-            --title "PureLive 3.1.6 (4105)" \
-            --notes "Media3 原生内核默认（SurfaceView 直出不黑屏）+ mpv 兜底；删除 ijk/fvp/exo 冗余引擎、录制功能（FFmpeg）与上游更新推送；arm64 分包 + native 库压缩瘦身。模拟器逐站自测通过后自动发布。" \
-          || gh release upload v3.1.6-4105 \
-            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk \
-            release/PureLive-3.1.6-4105-android-arm64-v8a-release.apk.sha256 \
+            --title "PureLive 3.1.7 (4106)" \
+            --notes "修复 Media3 内核后台挂一段时间返回画面冻结（只有声音）：混合合成 PlatformView、后台返回重绑 Surface 并重载流到直播边缘、手动刷新重建画面。模拟器后台2分钟返回截图自测后自动发布。" \
+          || gh release upload v3.1.7-4106 \
+            release/PureLive-3.1.7-4106-android-arm64-v8a-release.apk \
+            release/PureLive-3.1.7-4106-android-arm64-v8a-release.apk.sha256 \
             --repo ${{ github.repository }} --clobber
