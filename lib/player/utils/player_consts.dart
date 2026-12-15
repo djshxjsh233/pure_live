@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:pure_live/player/models/player_engine.dart';
 
 class PlayerConsts {
-  static const String defaultKey = 'mpv';
+  static const String defaultKey = 'media3';
 
   static const Map<String, PlayerEngine> engines = {
+    'media3': PlayerEngine.media3,
     'mpv': PlayerEngine.mediaKit,
     'ijk': PlayerEngine.fijk,
     'exo': PlayerEngine.exo,
@@ -12,6 +13,7 @@ class PlayerConsts {
   };
 
   static const Map<String, String> names = {
+    'media3': 'player_media3',
     'mpv': 'player_mpv',
     'ijk': 'player_ijk',
     'exo': 'player_exo',

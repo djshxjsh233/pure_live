@@ -48,7 +48,12 @@ class GlobalPlayerService {
     playerManager = PlayerManager(
       fallbackManager: EngineFallbackManager(
         defaultEngine: defaultEngine,
-        supportedEngines: PlatformUtils.isMobile ? PlayerEngine.values : [PlayerEngine.mediaKit],
+        // Native Media3 engine is Android-only; keep it out of iOS fallback.
+        supportedEngines: PlatformUtils.isAndroid
+            ? PlayerEngine.values
+            : PlatformUtils.isIOS
+            ? PlayerEngine.values.where((engine) => engine != PlayerEngine.media3).toList()
+            : [PlayerEngine.mediaKit],
       ),
       lineManager: LineFallbackManager(),
       suppressAutomaticFallbackAudio: () => isMpvAudioOutputDisabledForPlatform(

@@ -118,6 +118,9 @@ class MainActivity : AudioServiceActivity() {
         if (!flutterEngine.plugins.has(RecorderBackgroundPlugin::class.java)) {
             flutterEngine.plugins.add(RecorderBackgroundPlugin())
         }
+        if (!flutterEngine.plugins.has(NativeMedia3PlayerPlugin::class.java)) {
+            flutterEngine.plugins.add(NativeMedia3PlayerPlugin())
+        }
         displayModeChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             DISPLAY_MODE_CHANNEL,

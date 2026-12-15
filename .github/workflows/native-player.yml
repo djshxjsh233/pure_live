@@ -1,0 +1,89 @@
+name: Native Player (Media3) Build & Emulator Test
+
+on:
+  push:
+    branches:
+      - native-player
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-player-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.5
+  FLUTTER_LINUX_ARCHIVE: stable/linux/flutter_linux_3.47.5-stable.tar.xz
+  FLUTTER_LINUX_SHA256: 2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned Flutter
+        run: |
+          curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/$FLUTTER_LINUX_ARCHIVE" -o /tmp/flutter.tar.xz
+          echo "$FLUTTER_LINUX_SHA256  /tmp/flutter.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/flutter.tar.xz -C "$HOME"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Pub get
+        run: flutter pub get
+      - name: Analyze player layer
+        run: dart analyze lib/player lib/common/services/settings/player_settings_controller.dart
+      - name: Player settings tests
+        run: flutter test test/player_settings_controller_test.dart
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pure-live-native-player-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
+  emulator-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pure-live-native-player-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator install, per-site screenshots, logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            mkdir -p evidence
+            adb install -r apk/app-debug.apk
+            adb logcat -c
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 30
+            adb exec-out screencap -p > evidence/01-home.png
+            adb shell input tap 540 2100
+            sleep 3
+            adb exec-out screencap -p > evidence/02-after-tap.png
+            for i in 1 2 3 4 5; do adb shell input swipe 900 1200 200 1200 300; sleep 4; adb exec-out screencap -p > evidence/1${i}-site-swipe.png; done
+            adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
+            adb logcat -d > evidence/logcat.txt
+            grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
+            cat evidence/pid.txt evidence/fatal-count.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-evidence
+          path: evidence
