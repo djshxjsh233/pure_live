@@ -96,6 +96,15 @@ flutter {
     source = "../.."
 }
 
+dependencies {
+    // Native Media3 engine (PlatformView + SurfaceView, no Flutter Texture).
+    val media3Version = "1.8.0"
+    implementation("androidx.media3:media3-exoplayer:$media3Version")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
+    implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
+    implementation("androidx.media3:media3-ui:$media3Version")
+}
+
 // Flutter's build tasks currently use Project at execution time, while the
 // aggregate assemble task captures live AGP Built-in Kotlin variant state.
 // Keep Configuration Cache enabled for compatible Android tasks, but make

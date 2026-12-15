@@ -8,14 +8,21 @@ import 'package:pure_live/player/utils/mpv_platform_profile.dart';
 import 'package:pure_live/player/utils/player_consts.dart';
 
 @visibleForTesting
-String defaultVideoPlayerKeyForPlatform(TargetPlatform platform) => platform == TargetPlatform.iOS ? 'ijk' : 'mpv';
+String defaultVideoPlayerKeyForPlatform(TargetPlatform platform) => switch (platform) {
+      TargetPlatform.android => 'media3',
+      TargetPlatform.iOS => 'ijk',
+      _ => 'mpv',
+    };
 
-List<String> availableVideoPlayerKeysForPlatform(TargetPlatform platform) =>
-    platform == TargetPlatform.android || platform == TargetPlatform.iOS
-    ? PlayerConsts.engines.keys.toList(growable: false)
-    // Desktop ships libmpv only: fvp is an Android/iOS backup engine (its
-    // libmdk is not bundled on desktop), IJK and Exo are mobile-only.
-    : const <String>['mpv'];
+List<String> availableVideoPlayerKeysForPlatform(TargetPlatform platform) => switch (platform) {
+      // Native Media3 PlatformView engine is Android-only.
+      TargetPlatform.android => PlayerConsts.engines.keys.toList(growable: false),
+      TargetPlatform.iOS =>
+        PlayerConsts.engines.keys.where((key) => key != 'media3').toList(growable: false),
+      // Desktop ships libmpv only: fvp is an Android/iOS backup engine (its
+      // libmdk is not bundled on desktop), IJK and Exo are mobile-only.
+      _ => const <String>['mpv'],
+    };
 
 String normalizeVideoPlayerKeyForPlatform(String key, TargetPlatform platform) {
   final availableKeys = availableVideoPlayerKeysForPlatform(platform);
@@ -32,6 +39,9 @@ class PlayerSettingsController extends GetxController {
   final List<Worker> _workers = [];
   final RxInt videoFitIndex = hiveInt('videoFitIndex', 0);
   final RxString videoPlayerKey = hiveString('videoPlayerKey', _defaultVideoPlayerKey);
+  // One-time migration marker: existing Android installs move to the native
+  // Media3 engine as the new default; later manual switches are respected.
+  final RxBool media3DefaultMigrated = hiveBool('media3DefaultMigrated', false);
 
   final RxString preferResolution = hiveString('preferResolution', PlayerConsts.resolutions.first);
   final RxString preferResolutionCellular = hiveString('preferResolutionCellular', PlayerConsts.resolutions.first);
@@ -112,6 +122,10 @@ class PlayerSettingsController extends GetxController {
   void onInit() {
     super.onInit();
     _repairPlaybackPreferences();
+    if (defaultTargetPlatform == TargetPlatform.android && !media3DefaultMigrated.v) {
+      media3DefaultMigrated.v = true;
+      videoPlayerKey.v = 'media3';
+    }
     final normalizedPlayerKey = normalizeVideoPlayerKeyForPlatform(videoPlayerKey.v, defaultTargetPlatform);
     if (videoPlayerKey.v != normalizedPlayerKey) videoPlayerKey.v = normalizedPlayerKey;
     _normalizeMpvSettingsForPlatform(defaultTargetPlatform);

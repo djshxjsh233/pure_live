@@ -1,0 +1,171 @@
+name: Native Player (Media3) Build & Emulator Test
+
+on:
+  push:
+    branches:
+      - native-player
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-player-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.5
+  FLUTTER_LINUX_ARCHIVE: stable/linux/flutter_linux_3.47.5-stable.tar.xz
+  FLUTTER_LINUX_SHA256: 2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned Flutter
+        run: |
+          curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/$FLUTTER_LINUX_ARCHIVE" -o /tmp/flutter.tar.xz
+          echo "$FLUTTER_LINUX_SHA256  /tmp/flutter.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/flutter.tar.xz -C "$HOME"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Pub get
+        run: flutter pub get
+      - name: Analyze player layer
+        run: dart analyze lib/player lib/common/services/settings/player_settings_controller.dart
+      - name: Player settings tests
+        run: flutter test test/player_settings_controller_test.dart
+      - name: Generate production AppConfig
+        run: |
+          dart run enven \
+            --env-files .env,.env.prod \
+            --class-name AppConfig
+      - name: Provision Android NDK and disable configuration cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          NDK_VERSION="28.2.13676358"
+          if [[ ! -d "$SDK_ROOT/ndk/$NDK_VERSION" ]]; then
+            printf 'y\n' | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+              --sdk_root="$SDK_ROOT" --install "ndk;$NDK_VERSION" \
+              > /dev/null || echo "sdkmanager could not provision the NDK; AGP will retry."
+          fi
+          sed -i 's/^org\.gradle\.configuration-cache=true$/org.gradle.configuration-cache=false/' \
+            android/gradle.properties
+          grep '^org.gradle.configuration-cache=' android/gradle.properties
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pure-live-native-player-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
+  emulator-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pure-live-native-player-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator install, per-site screenshots, logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            mkdir -p evidence
+            adb install -r apk/app-debug.apk
+            adb logcat -c
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 25
+            adb exec-out screencap -p > evidence/01-home.png
+            adb shell input tap 560 1525
+            sleep 2
+            adb shell input tap 405 2215
+            sleep 12
+            adb exec-out screencap -p > evidence/02-popular-bilibili.png
+            adb shell input tap 480 200
+            sleep 10
+            adb exec-out screencap -p > evidence/03-popular-douyu.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/03b-douyu-room.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input tap 660 200
+            sleep 10
+            adb exec-out screencap -p > evidence/04-popular-huya.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/04b-huya-room.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input tap 845 200
+            sleep 10
+            adb exec-out screencap -p > evidence/05-popular-douyin.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/05b-douyin-room.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input swipe 900 200 250 200 300
+            sleep 2
+            adb shell input tap 775 200
+            sleep 10
+            adb exec-out screencap -p > evidence/06-popular-kuaishou.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/06b-kuaishou-room.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input swipe 250 200 900 200 300
+            sleep 2
+            adb shell input tap 285 200
+            sleep 8
+            adb exec-out screencap -p > evidence/07-back-bilibili.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/08-room-playing-0s.png
+            sleep 60
+            adb exec-out screencap -p > evidence/08-room-playing-60s.png
+            sleep 60
+            adb exec-out screencap -p > evidence/08-room-playing-120s.png
+            sleep 60
+            adb exec-out screencap -p > evidence/08-room-playing-180s.png
+            adb shell input keyevent 3
+            sleep 5
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 8
+            adb exec-out screencap -p > evidence/09-after-background.png
+            adb shell input keyevent 4
+            sleep 4
+            adb exec-out screencap -p > evidence/10-back-to-list.png
+            adb shell input tap 675 2215
+            sleep 8
+            adb exec-out screencap -p > evidence/11-areas.png
+            adb shell input tap 135 2215
+            sleep 5
+            adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
+            adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
+            adb logcat -d > evidence/logcat.txt
+            grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
+            cat evidence/pid.txt evidence/fatal-count.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-evidence
+          path: evidence

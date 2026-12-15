@@ -1,1 +1,1 @@
-enum PlayerEngine { mediaKit, fijk, exo, fvp }
+enum PlayerEngine { media3, mediaKit, fijk, exo, fvp }
