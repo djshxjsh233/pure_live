@@ -40,6 +40,25 @@ jobs:
         run: dart analyze lib/player lib/common/services/settings/player_settings_controller.dart
       - name: Player settings tests
         run: flutter test test/player_settings_controller_test.dart
+      - name: Generate production AppConfig
+        run: |
+          dart run enven \
+            --env-files .env,.env.prod \
+            --class-name AppConfig
+      - name: Provision Android NDK and disable configuration cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          NDK_VERSION="28.2.13676358"
+          if [[ ! -d "$SDK_ROOT/ndk/$NDK_VERSION" ]]; then
+            printf 'y\n' | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+              --sdk_root="$SDK_ROOT" --install "ndk;$NDK_VERSION" \
+              > /dev/null || echo "sdkmanager could not provision the NDK; AGP will retry."
+          fi
+          sed -i 's/^org\.gradle\.configuration-cache=true$/org.gradle.configuration-cache=false/' \
+            android/gradle.properties
+          grep '^org.gradle.configuration-cache=' android/gradle.properties
       - name: Build debug APK
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
