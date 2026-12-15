@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8108" evidence/version-overlay.txt
+            grep -q "versionCode=8109" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -224,6 +224,16 @@ jobs:
             adb shell input tap 135 2215
             sleep 5
             adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
+            adb shell input tap 70 210
+            sleep 2
+            adb shell input tap 220 300
+            sleep 5
+            adb exec-out screencap -p > evidence/13-settings-top.png
+            adb shell input swipe 540 1800 540 600 400
+            sleep 2
+            adb shell input swipe 540 1800 540 600 400
+            sleep 2
+            adb exec-out screencap -p > evidence/14-settings-bottom.png
             adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
             adb logcat -d > evidence/logcat.txt
             grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
@@ -253,5 +263,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="修复 APK 无法覆盖安装：主发布流水线改用仓库 Secrets 中的固定 release 签名，不再使用 CI 临时 debug key。签名证书 SHA-256 指纹：14a346b1a6116478683c5ccebe6d7006db7b738855ad93891c7d3182eaa3f752。若当前已装的是此前 debug 签名版，需最后卸载一次；之后每版均可覆盖安装。模拟器已验证两个连续版本覆盖安装成功。"
+          NOTES="移除录播标签、本地互动体验、界面刷新率设置与通用分类：关注页只保留已开播/未开播，界面刷新率跟随系统。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber

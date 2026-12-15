@@ -24,8 +24,6 @@ import 'package:pure_live/modules/live_play/controllers/danmaku_session_host.dar
 import 'package:pure_live/modules/live_play/widgets/danmaku/danmaku_list_view.dart';
 import 'package:pure_live/modules/live_play/widgets/video_player/video_controller.dart';
 import 'package:pure_live/modules/live_play/controllers/danmaku_presentation_recovery.dart';
-import 'package:pure_live/modules/live_play/widgets/local_interaction/local_interaction_controller.dart';
-import 'package:pure_live/modules/live_play/widgets/local_interaction/local_message_delivery_queue.dart';
 
 // live_play_controller.dart
 
@@ -40,15 +38,12 @@ class LivePlayController extends GetxController
   late final DanmakuController danmakuController;
   late final PlayerController playerController;
 
-  final LocalInteractionController localInteractionController = Get.find<LocalInteractionController>();
-
   @override
   final Rx<LivePlayState> state = const LivePlayState().obs;
   final RxList<LiveMessage> danmakuMessages = <LiveMessage>[].obs;
   final _danmakuRemovals = StreamController<bool Function(LiveMessage)>.broadcast(sync: true);
   Stream<bool Function(LiveMessage)> get danmakuRemovals => _danmakuRemovals.stream;
   final RxInt danmakuPresentationRevision = 0.obs;
-  final Rxn<LiveMessage> localGiftEffect = Rxn<LiveMessage>();
   final RxList<LiveSuperChatMessage> superChats = <LiveSuperChatMessage>[].obs;
   late Site currentSite;
   late TabController tabController;
@@ -63,7 +58,6 @@ class LivePlayController extends GetxController
   bool _suppressAppFloatingOnNextPop = false;
   int _roomLoadEpoch = 0;
   bool _asmrSessionActive = false;
-  Timer? _localGiftEffectTimer;
   Timer? _danmakuFlushTimer;
   Worker? _pipStateWorker;
   Worker? _screenKeepOnWorker;
@@ -72,7 +66,6 @@ class LivePlayController extends GetxController
   bool _wasBackgrounded = false;
   bool _handlingSystemBackPresentation = false;
   final List<LiveMessage> _pendingDanmakuMessages = <LiveMessage>[];
-  late final LocalMessageDeliveryQueue _localMessageDeliveryQueue;
   late final String _controllerTag;
   RoomSessionSnapshot? _reentrySession;
 
@@ -81,10 +74,8 @@ class LivePlayController extends GetxController
   // The on-video barrage receives messages directly from DanmakuController.
   // This buffer only feeds the virtualized history list, whose own visual
   // cadence is 80 ms. A 64 ms batch halves full 500-item RxList copies in busy
-  // rooms without slowing the moving barrage or local messages (which flush
-  // immediately).
+  // rooms without slowing the moving barrage.
   static const Duration _danmakuBatchWindow = Duration(milliseconds: 64);
-  static const Duration localChatDeliveryDelay = Duration(seconds: 2);
 
   Timer? _superChatExpiryTimer;
   @override
@@ -92,7 +83,6 @@ class LivePlayController extends GetxController
     super.onInit();
     _controllerTag = '${identityHashCode(this)}';
     currentSite = Sites.of(site);
-    _localMessageDeliveryQueue = LocalMessageDeliveryQueue(onDeliver: _deliverLocalMessage);
 
     final manager = GlobalPlayerService.instance.player;
     _reentrySession = manager.consumeRoomSessionReentry(room);
@@ -525,39 +515,6 @@ class LivePlayController extends GetxController
     updateRoom(detail: candidate.withAudienceFallbackFrom(detail));
   }
 
-  void emitLocalMessage(LiveMessage msg, {required bool showAsDanmaku, Duration delay = Duration.zero}) {
-    if (!localInteractionController.enabled.v) return;
-    final targetRoom = state.value.room.detail;
-    if (targetRoom == null) return;
-    _localMessageDeliveryQueue.schedule(
-      LocalMessageDelivery(
-        message: msg,
-        showAsDanmaku: showAsDanmaku,
-        roomId: targetRoom.roomId,
-        platform: targetRoom.platform,
-      ),
-      delay: delay,
-    );
-  }
-
-  void _deliverLocalMessage(LocalMessageDelivery delivery) {
-    final currentRoom = state.value.room.detail;
-    if (isClosed ||
-        _ownerClosed ||
-        currentRoom == null ||
-        !delivery.matchesRoom(roomId: currentRoom.roomId, platform: currentRoom.platform)) {
-      return;
-    }
-    final msg = delivery.message;
-    addDanmakuMessage(msg, immediate: true);
-    if (delivery.showAsDanmaku) state.value.player.videoController?.sendDanmaku(msg);
-    if (msg.type == LiveMessageType.gift && localInteractionController.enableGiftEffects.v) {
-      localGiftEffect.v = msg;
-      _localGiftEffectTimer?.cancel();
-      _localGiftEffectTimer = Timer(const Duration(seconds: 3), () => localGiftEffect.v = null);
-    }
-  }
-
   /// Applies the headphone action to this room only. Restoring video also
   /// ends an automatically started ASMR timer, while manually entering audio
   /// mode does not implicitly create a sleep session.
@@ -788,7 +745,6 @@ class LivePlayController extends GetxController
     // switch. Its late result must not restore the previous room or socket.
     invalidateRoomLoad();
     playerController.invalidateLoad();
-    _localMessageDeliveryQueue.cancelAll();
     final sameRoom =
         state.value.room.detail?.roomId == newRoom.roomId && state.value.room.detail?.platform == newRoom.platform;
 
@@ -869,7 +825,6 @@ class LivePlayController extends GetxController
   void setWidescreen() => updateUI(screenMode: VideoMode.widescreen);
   void setFullScreen() => updateUI(screenMode: VideoMode.fullscreen);
   void setPortraitFullScreen() => updateUI(screenMode: VideoMode.portraitFullscreen);
-
 
   bool takeSuppressAppFloatingOnNextPop() {
     final suppress = _suppressAppFloatingOnNextPop;
@@ -965,8 +920,6 @@ class LivePlayController extends GetxController
     _danmakuPresentationRecovery.dispose();
     clearSuperChats();
     playerController.invalidateLoad();
-    _localGiftEffectTimer?.cancel();
-    _localMessageDeliveryQueue.dispose();
     _danmakuFlushTimer?.cancel();
     _pendingDanmakuMessages.clear();
     tabController.dispose();

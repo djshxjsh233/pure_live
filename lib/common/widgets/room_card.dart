@@ -933,10 +933,6 @@ class RoomCard extends StatelessWidget {
         );
       } else if (config.showAudience && room.isLiveNow) {
         children.add(_buildAudienceMetric(dense: true));
-      } else if (config.showReplayBadge && room.isRecord == true) {
-        children.add(
-          CountChip(icon: Icons.videocam_rounded, count: i18n('replay'), dense: true, color: Get.theme.primaryColor),
-        );
       }
     } else if (statusPending) {
       children.add(
@@ -1120,18 +1116,6 @@ class RoomCard extends StatelessWidget {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                ),
-                              ),
-                            if (config.showReplayBadge && room.isRecord == true)
-                              Positioned(
-                                key: const ValueKey('room-card-replay-badge'),
-                                right: showDelete ? (dense ? 44 : 48) : 8,
-                                top: 8,
-                                child: CountChip(
-                                  icon: Icons.videocam_rounded,
-                                  count: i18n("replay"),
-                                  dense: dense,
-                                  color: Get.theme.primaryColor,
                                 ),
                               ),
                             if (statusPending)

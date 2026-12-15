@@ -2,12 +2,10 @@ import 'package:pure_live/common/index.dart';
 import 'package:pure_live/common/utils/hive_pref_util.dart';
 import 'package:pure_live/routes/route_observer_controller.dart';
 import 'package:pure_live/modules/live_play/controllers/player_state.dart';
-import 'package:pure_live/modules/live_play/widgets/local_interaction/local_interaction_controller.dart';
 
 class InitialServices {
   static void initGlobalServices() {
     Get.put(SettingsService(), permanent: true);
-    Get.put(LocalInteractionController(), permanent: true);
     Get.put(RouteObserverController(), permanent: true);
   }
 
@@ -16,7 +14,6 @@ class InitialServices {
     Get.lazyPut(() => PopularController(), fenix: true);
     Get.lazyPut(() => AreasController(), fenix: true);
     Get.lazyPut(() => GlobalPlayerState(), fenix: true);
-
   }
 
   static Future<void> init() async {
@@ -37,6 +34,4 @@ class InitialServices {
     SettingsService.to.player.audioOnly.v = false;
     await HivePrefUtil.setBool(migrationKey, true);
   }
-
-
 }

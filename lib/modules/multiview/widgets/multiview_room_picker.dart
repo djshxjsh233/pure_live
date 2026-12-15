@@ -196,17 +196,12 @@ class _LiveStatusBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final status = room.effectiveLiveStatus;
     final isLive = status == LiveStatus.live;
-    final isReplay = status == LiveStatus.replay;
     final isPending = status == LiveStatus.unknown;
     final color = isLive
         ? const Color(0xFF31C24C)
-        : isReplay
-        ? theme.colorScheme.tertiary
         : theme.colorScheme.onSurfaceVariant.withValues(alpha: isPending ? 0.5 : 0.35);
     final labelKey = isLive
         ? 'live_now'
-        : isReplay
-        ? 'replay'
         : isPending
         ? 'favorite_status_unknown'
         : 'offline';

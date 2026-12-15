@@ -43,9 +43,8 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    // Start in Android's dynamic policy. Dart raises the request only around
-    // active touch/scroll/transition bursts when the user setting is enabled.
-    private var highRefreshRateEnabled = false
+    // Interface refresh rate follows the system display policy; the app
+    // never requests a preferred refresh rate.
     private var displayModeChannel: MethodChannel? = null
     private var predictiveBackChannel: MethodChannel? = null
     private var predictiveBackEnabled = false
@@ -54,7 +53,7 @@ class MainActivity : AudioServiceActivity() {
     private var lastPublishedDisplayModeInfo: Map<String, Any>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val displayModeRefresh = Runnable {
-        val info = applyPreferredDisplayMode(highRefreshRateEnabled)
+        val info = displayModeInfo()
         if (info != lastPublishedDisplayModeInfo) {
             lastPublishedDisplayModeInfo = info
             displayModeChannel?.invokeMethod("displayModeChanged", info)
@@ -124,13 +123,6 @@ class MainActivity : AudioServiceActivity() {
         ).also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "setHighRefreshRate" -> {
-                        highRefreshRateEnabled = call.argument<Boolean>("enabled") ?: true
-                        val info = applyPreferredDisplayMode(highRefreshRateEnabled)
-                        lastPublishedDisplayModeInfo = info
-                        result.success(info)
-                    }
-
                     "getDisplayModeInfo" -> result.success(displayModeInfo())
                     else -> result.notImplemented()
                 }
@@ -187,7 +179,6 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
-        applyPreferredDisplayMode(highRefreshRateEnabled)
     }
 
     private fun dispatchPresentationBack() {
@@ -332,40 +323,10 @@ class MainActivity : AudioServiceActivity() {
     private fun activeDisplay(): Display? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
 
-    private fun applyPreferredDisplayMode(enabled: Boolean): Map<String, Any> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return displayModeInfo()
-        val activeDisplay = activeDisplay() ?: return displayModeInfo()
-        val currentMode = activeDisplay.mode
-        val compatibleModes = activeDisplay.supportedModes.filter {
-            it.physicalWidth == currentMode.physicalWidth &&
-                it.physicalHeight == currentMode.physicalHeight
-        }
-        val preferredMode = compatibleModes.maxWithOrNull(
-            compareBy<Display.Mode> { it.refreshRate }.thenBy { it.modeId },
-        ) ?: currentMode
-
-        val attributes = window.attributes
-        // Android recommends preferredRefreshRate when only the refresh rate
-        // should change. Pinning preferredDisplayModeId as well can force a
-        // heavy vendor mode transition and leaves less room for the scheduler
-        // to reconcile Flutter, video and PiP surfaces.
-        val targetModeId = 0
-        val targetRefreshRate = if (enabled) preferredMode.refreshRate else 0f
-        if (
-            attributes.preferredDisplayModeId != targetModeId ||
-            kotlin.math.abs(attributes.preferredRefreshRate - targetRefreshRate) > 0.01f
-        ) {
-            attributes.preferredDisplayModeId = targetModeId
-            attributes.preferredRefreshRate = targetRefreshRate
-            window.attributes = attributes
-        }
-        return displayModeInfo(if (enabled) preferredMode else currentMode)
-    }
-
     private fun displayModeInfo(preferredMode: Display.Mode? = null): Map<String, Any> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             return mapOf(
-                "enabled" to highRefreshRateEnabled,
+                "enabled" to false,
                 "currentRefreshRate" to 60.0,
                 "maxRefreshRate" to 60.0,
                 "preferredRefreshRate" to 60.0,
@@ -374,7 +335,7 @@ class MainActivity : AudioServiceActivity() {
         }
 
         val activeDisplay = activeDisplay()
-            ?: return mapOf("enabled" to highRefreshRateEnabled)
+            ?: return mapOf("enabled" to false)
         val currentMode = activeDisplay.mode
         val compatibleModes = activeDisplay.supportedModes.filter {
             it.physicalWidth == currentMode.physicalWidth &&
@@ -387,7 +348,7 @@ class MainActivity : AudioServiceActivity() {
         val bestMode = preferredMode ?: compatibleModes.maxByOrNull { it.refreshRate } ?: currentMode
 
         return mapOf(
-            "enabled" to highRefreshRateEnabled,
+            "enabled" to false,
             "currentRefreshRate" to currentMode.refreshRate.toDouble(),
             "maxRefreshRate" to (rates.maxOrNull() ?: currentMode.refreshRate.toDouble()),
             "preferredRefreshRate" to bestMode.refreshRate.toDouble(),

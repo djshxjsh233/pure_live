@@ -205,11 +205,6 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
                 Widget resultWidget = child ?? const SizedBox.shrink();
                 if (PlatformUtils.isDesktopNotMac) {
                   resultWidget = DesktopManager.buildWithTitleBar(resultWidget);
-                } else if (Platform.isAndroid) {
-                  resultWidget = AdaptiveRefreshRateScope(
-                    mode: SettingsService.to.app.refreshRateMode,
-                    child: resultWidget,
-                  );
                 }
                 return MediaQuery(
                   data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(currentFactor)),

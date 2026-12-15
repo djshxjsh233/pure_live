@@ -47,8 +47,7 @@ void main() {
     expect(preview.rooms.every((room) => room.liveStatus == LiveStatus.unknown), isTrue);
     expect(preview.rooms.every((room) => room.status == false), isTrue);
     expect(preview.onlineRooms.map(favoriteRoomIdentity), ['bilibili:100']);
-    expect(preview.replayRooms.map(favoriteRoomIdentity), ['huya:200']);
-    expect(preview.offlineRooms.map(favoriteRoomIdentity), ['douyu:300']);
+    expect(preview.offlineRooms.map(favoriteRoomIdentity), ['huya:200', 'douyu:300']);
     expect(online.liveStatus, LiveStatus.live);
     expect(replay.isRecord, isTrue);
   });

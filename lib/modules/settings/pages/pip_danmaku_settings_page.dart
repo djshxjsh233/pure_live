@@ -309,7 +309,7 @@ class PipDanmakuSettingsSection extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
-                    '${settings.resolvedDanmakuFps(pip: true, refreshRateMode: SettingsService.to.app.refreshRateMode)} FPS',
+                    '${settings.resolvedDanmakuFps(pip: true)} FPS',
                     style: TextStyle(color: digitColor, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -542,7 +542,7 @@ class _PipDanmakuPreviewState extends State<PipDanmakuPreview> with SingleTicker
       final area = settings.pipDanmakuArea.v;
       final maxVisibleCount = settings.pipDanmakuMaxVisibleCount.v;
       final emitInterval = settings.pipDanmakuEmitInterval.v;
-      final fps = settings.resolvedDanmakuFps(pip: true, refreshRateMode: SettingsService.to.app.refreshRateMode);
+      final fps = settings.resolvedDanmakuFps(pip: true);
       final colors = useOriginalColor
           ? const [Color(0xFFFFFFFF), Color(0xFF64B5F6), Color(0xFFFFD54F), Color(0xFF81C784)]
           : [unifiedColor];

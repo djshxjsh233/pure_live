@@ -20,7 +20,6 @@ class _PlayOtherState extends State<PlayOther> with SingleTickerProviderStateMix
   late final TabController tabController;
 
   final onlineRooms = <LiveRoom>[].obs;
-  final recordingRooms = <LiveRoom>[].obs;
   final historyRooms = <LiveRoom>[].obs;
   final loadingFinish = false.obs;
   final refreshing = false.obs;
@@ -31,7 +30,7 @@ class _PlayOtherState extends State<PlayOther> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
 
-    tabController = TabController(length: 3, vsync: this, animationDuration: pureLiveTabTransitionDuration);
+    tabController = TabController(length: 2, vsync: this, animationDuration: pureLiveTabTransitionDuration);
 
     _updateRooms();
 
@@ -41,12 +40,8 @@ class _PlayOtherState extends State<PlayOther> with SingleTickerProviderStateMix
   void _updateRooms() {
     final allRooms = SettingsService.to.fav.favoriteRooms.v;
 
-    final liveList = allRooms.where((room) => room.isLiveNow && room.isRecord == false).toList()
-      ..sort(_compareAudience);
-    final recordList = allRooms.where((room) => room.effectiveLiveStatus == LiveStatus.replay).toList()
-      ..sort(_compareAudience);
+    final liveList = allRooms.where((room) => room.isLiveNow).toList()..sort(_compareAudience);
     onlineRooms.assignAll(liveList);
-    recordingRooms.assignAll(recordList);
     historyRooms.assignAll(SettingsService.to.history.historyRooms.v);
 
     loadingFinish.value = true;
@@ -172,12 +167,6 @@ class _PlayOtherState extends State<PlayOther> with SingleTickerProviderStateMix
                     shrinkToFit: !textMetrics.scrollTabs,
                   ),
                   _CompactTab(
-                    icon: Icons.fiber_smart_record_rounded,
-                    label: i18n('recording_room_title'),
-                    height: textMetrics.tabBarHeight,
-                    shrinkToFit: !textMetrics.scrollTabs,
-                  ),
-                  _CompactTab(
                     icon: Icons.history_rounded,
                     label: i18n('watch_history'),
                     height: textMetrics.tabBarHeight,
@@ -197,7 +186,6 @@ class _PlayOtherState extends State<PlayOther> with SingleTickerProviderStateMix
                             physics: const PureLiveBoundedScrollPhysics(),
                             children: [
                               _buildRoomGrid(onlineRooms, history: false, textMetrics: textMetrics),
-                              _buildRoomGrid(recordingRooms, history: false, textMetrics: textMetrics),
                               _buildRoomGrid(historyRooms, history: true, textMetrics: textMetrics),
                             ],
                           )

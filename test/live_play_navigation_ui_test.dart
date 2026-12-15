@@ -311,8 +311,6 @@ void main() {
   });
 
   test('fullscreen local composer follows the global interaction switch', () {
-    expect(shouldShowFullscreenLocalDanmakuComposer(false), isFalse);
-    expect(shouldShowFullscreenLocalDanmakuComposer(true), isTrue);
     expect(portraitFullscreenComposerHeight, greaterThanOrEqualTo(48));
     expect(portraitFullscreenBottomBarHeight, greaterThanOrEqualTo(4 * 2 + portraitFullscreenComposerHeight + 2 + 48));
   });

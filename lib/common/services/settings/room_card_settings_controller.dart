@@ -30,7 +30,6 @@ class RoomCardAppearance {
     required this.showPlatformBadge,
     required this.automaticPlatformBadge,
     required this.showAudience,
-    required this.showReplayBadge,
     required this.cornerRadius,
   });
 
@@ -45,7 +44,6 @@ class RoomCardAppearance {
     showPlatformBadge: false,
     automaticPlatformBadge: false,
     showAudience: true,
-    showReplayBadge: true,
     cornerRadius: 12,
   );
 
@@ -56,7 +54,6 @@ class RoomCardAppearance {
     showPlatformBadge: false,
     automaticPlatformBadge: true,
     showAudience: true,
-    showReplayBadge: true,
     cornerRadius: defaultCornerRadius,
   );
 
@@ -67,7 +64,6 @@ class RoomCardAppearance {
     showPlatformBadge: true,
     automaticPlatformBadge: false,
     showAudience: true,
-    showReplayBadge: true,
     cornerRadius: defaultCornerRadius,
   );
 
@@ -77,7 +73,6 @@ class RoomCardAppearance {
   final bool showPlatformBadge;
   final bool automaticPlatformBadge;
   final bool showAudience;
-  final bool showReplayBadge;
   final double cornerRadius;
 
   RoomCardPlatformBadgeMode get platformBadgeMode {
@@ -162,7 +157,6 @@ class RoomCardAppearance {
         showPlatformBadge == false &&
         automaticPlatformBadge == false &&
         readBool('showAudience', 'showAudience', fallback.showAudience) == true &&
-        readBool('showReplayBadge', 'showRecordBadge', fallback.showReplayBadge) == true &&
         readRadius() == compact.cornerRadius;
     if (isBrokenCompactPresetSnapshot) return compact;
 
@@ -173,7 +167,6 @@ class RoomCardAppearance {
       showPlatformBadge: showPlatformBadge,
       automaticPlatformBadge: showPlatformBadge ? false : automaticPlatformBadge,
       showAudience: readBool('showAudience', 'showAudience', fallback.showAudience),
-      showReplayBadge: readBool('showReplayBadge', 'showRecordBadge', fallback.showReplayBadge),
       cornerRadius: readRadius(),
     );
   }
@@ -185,7 +178,6 @@ class RoomCardAppearance {
     bool? showPlatformBadge,
     bool? automaticPlatformBadge,
     bool? showAudience,
-    bool? showReplayBadge,
     double? cornerRadius,
   }) {
     return RoomCardAppearance(
@@ -195,7 +187,6 @@ class RoomCardAppearance {
       showPlatformBadge: showPlatformBadge ?? this.showPlatformBadge,
       automaticPlatformBadge: automaticPlatformBadge ?? this.automaticPlatformBadge,
       showAudience: showAudience ?? this.showAudience,
-      showReplayBadge: showReplayBadge ?? this.showReplayBadge,
       cornerRadius: normalizeCornerRadius(cornerRadius ?? this.cornerRadius),
     );
   }
@@ -215,7 +206,6 @@ class RoomCardAppearance {
       'showPlatformBadge': showPlatformBadge,
       'automaticPlatformBadge': automaticPlatformBadge,
       'showAudience': showAudience,
-      'showReplayBadge': showReplayBadge,
       'cornerRadius': normalizeCornerRadius(cornerRadius),
     };
   }
@@ -229,7 +219,6 @@ class RoomCardAppearance {
         other.showPlatformBadge == showPlatformBadge &&
         other.automaticPlatformBadge == automaticPlatformBadge &&
         other.showAudience == showAudience &&
-        other.showReplayBadge == showReplayBadge &&
         other.cornerRadius == cornerRadius;
   }
 
@@ -241,7 +230,6 @@ class RoomCardAppearance {
     showPlatformBadge,
     automaticPlatformBadge,
     showAudience,
-    showReplayBadge,
     cornerRadius,
   );
 }

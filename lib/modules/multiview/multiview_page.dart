@@ -1021,9 +1021,7 @@ class _MultiviewCellView extends StatelessWidget {
                 // Obx 包裹的做法）。格子子树的 build 不在父级 Obx 作用域内，
                 // 不包裹则设置变化永远不会触达这里。
                 child: Obx(() {
-                  // refreshRateMode 是由该 Rx 派生的普通 getter，
-                  // 显式订阅其响应源以覆盖自动帧率模式切换。
-                  SettingsService.to.app.refreshRateModeName.v;
+                  DisplayModeService.info.value;
                   return FlameBarrageWidget(
                     controller: barrageController,
                     enablePointerEvents: false,
@@ -1301,9 +1299,7 @@ BarrageConfig _buildBarrageConfig() {
     strokeWidth: settings.danmakuFontBorder.v,
     showStroke: settings.enableDanmakuStroke.v,
     noEmojiMode: settings.noEmojiMode.v,
-    fps: settings.danmakuAutoFps.v
-        ? settings.resolvedDanmakuFps(refreshRateMode: SettingsService.to.app.refreshRateMode)
-        : settings.danmakuFps.v.clamp(30, 240).toInt(),
+    fps: settings.danmakuAutoFps.v ? settings.resolvedDanmakuFps() : settings.danmakuFps.v.clamp(30, 240).toInt(),
     maxVisibleCount: 48,
     maxPendingCount: 120,
     maxPendingAge: const Duration(seconds: 5),

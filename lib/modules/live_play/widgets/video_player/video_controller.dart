@@ -107,10 +107,10 @@ class DanmakuManager {
     workers.add(
       debounce<int>(_visualSettingsRevision, (_) => _persistVisualSettings(), time: const Duration(milliseconds: 160)),
     );
-    var resolvedAutoFps = dm.resolvedDanmakuFps(refreshRateMode: SettingsService.to.app.refreshRateMode);
+    var resolvedAutoFps = dm.resolvedDanmakuFps();
     workers.add(
-      everAll([dm.danmakuAutoFps, DisplayModeService.info, SettingsService.to.app.refreshRateModeName], (_) {
-        final nextFps = dm.resolvedDanmakuFps(refreshRateMode: SettingsService.to.app.refreshRateMode);
+      everAll([dm.danmakuAutoFps, DisplayModeService.info], (_) {
+        final nextFps = dm.resolvedDanmakuFps();
         if (nextFps == resolvedAutoFps) return;
         resolvedAutoFps = nextFps;
         _scheduleConfigUpdate();
@@ -914,7 +914,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsBinding {
   void updateDanmaku() {
     final settings = SettingsService.to.danmaku;
     final resolvedFps = settings.danmakuAutoFps.v
-        ? settings.resolvedDanmakuFps(refreshRateMode: SettingsService.to.app.refreshRateMode)
+        ? settings.resolvedDanmakuFps()
         : danmakuFps.value.clamp(30, 240).toInt();
     danmakuController.updateConfig(
       BarrageConfig(

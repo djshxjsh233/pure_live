@@ -1,14 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pure_live/common/models/app_refresh_rate_mode.dart';
 import 'package:pure_live/common/services/settings/app_settings_controller.dart';
 
 void main() {
   group('app settings migration', () {
-    test('uses power saving for a backup without a refresh preference', () {
+    test('ignores legacy refresh-rate keys in a backup', () {
       final config = AppSettingsController.extractConfig({'app': <String, dynamic>{}});
 
-      expect(config['refreshRateMode'], AppRefreshRateMode.powerSaving.storageValue);
-      expect(config['enableHighRefreshRate'], isFalse);
+      expect(config.containsKey('refreshRateMode'), isFalse);
+      expect(config.containsKey('enableHighRefreshRate'), isFalse);
       expect(config['enableAsmrSleepMode'], isFalse);
       expect(config['asmrSleepMinutes'], 60);
       expect(config['realOnlinePlatforms'], AppSettingsController.defaultRealOnlinePlatforms);
@@ -25,35 +24,17 @@ void main() {
       expect(config['enableNewWindowPlay'], isFalse);
     });
 
-    test('migrates the legacy high refresh switch to balanced', () {
-      final config = AppSettingsController.extractConfig({
-        'app': {'enableHighRefreshRate': true},
-      });
-
-      expect(config['refreshRateMode'], AppRefreshRateMode.balanced.storageValue);
-      expect(config['enableHighRefreshRate'], isTrue);
-    });
-
-    test('prefers an explicit refresh-rate mode over the legacy switch', () {
-      final config = AppSettingsController.extractConfig({
-        'app': {'refreshRateMode': AppRefreshRateMode.performance.storageValue, 'enableHighRefreshRate': false},
-      });
-
-      expect(config['refreshRateMode'], AppRefreshRateMode.performance.storageValue);
-      expect(config['enableHighRefreshRate'], isTrue);
-    });
-
-    test('preserves unrelated app fields when updating refresh mode', () {
+    test('preserves unrelated app fields when merging config', () {
       final root = <String, dynamic>{
         'app': {'enableFullScreenDefault': false},
         'player': {'engine': 'mpv'},
       };
 
-      final merged = AppSettingsController.mergeConfig(root, {'enableHighRefreshRate': false});
+      final merged = AppSettingsController.mergeConfig(root, {'enableDenseFavorites': false});
 
       expect(merged['player'], {'engine': 'mpv'});
       expect(merged['app']['enableFullScreenDefault'], isFalse);
-      expect(merged['app']['enableHighRefreshRate'], isFalse);
+      expect(merged['app']['enableDenseFavorites'], isFalse);
     });
 
     test('accepts long sleep timers and clamps them to one year', () {

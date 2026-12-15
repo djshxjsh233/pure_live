@@ -64,7 +64,6 @@ class _Favorite extends FavoriteController {
     'rows': list.map((r) => r.toJson()).toList(),
     'online': onlineRooms.map((r) => r.toJson()).toList(),
     'offline': offlineRooms.map((r) => r.toJson()).toList(),
-    'replay': replayRooms.map((r) => r.toJson()).toList(),
     'tags': visibleTags.map((t) => t.id).toList(),
     'verifying': isVerifyingFavorites.value,
     'loading': loadding.value,
@@ -202,7 +201,7 @@ void main() {
     c.onDelete();
     final before = c.snapshot();
     c.selectSiteIndex(1);
-    c.selectStatusIndex(2);
+    c.selectStatusIndex(1);
     c.changeSelectedTag('late');
     c.syncRooms(roomSnapshot: [_room('changed')]);
     c.applyLocalFilter();
@@ -426,7 +425,7 @@ void main() {
     c.selectStatusIndex(2);
     await _drain(tester, c.source);
     expect(SettingsService.to.fav.favoriteRooms.v.single.tagIds, ['keep']);
-    expect(c.tabOnlineIndex.value, 2);
+    expect(c.tabOnlineIndex.value, 1);
     expect(c.list, isEmpty);
     c.selectStatusIndex(0);
     expect(c.list.single.title, 'fresh');

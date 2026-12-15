@@ -50,7 +50,6 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
 
   final onlineRooms = <LiveRoom>[].obs;
   final offlineRooms = <LiveRoom>[].obs;
-  final replayRooms = <LiveRoom>[].obs;
   final selectedTagId = TagManagementController.allTagKey.obs;
   final visibleTags = <LiveTag>[].obs;
   final DateTime Function() _now;
@@ -81,7 +80,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
   void onInit() {
     super.onInit();
 
-    tabController = TabController(length: 3, vsync: this, animationDuration: pureLiveTabTransitionDuration);
+    tabController = TabController(length: 2, vsync: this, animationDuration: pureLiveTabTransitionDuration);
     WidgetsBinding.instance.addObserver(this);
     tagController.migrateLegacyRoomTagKeys(SettingsService.to.fav.favoriteRooms.v);
 
@@ -349,22 +348,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
   List<LiveRoom> filteredSyncedRoomsForSite(String siteId) {
     List<LiveRoom> source;
 
-    switch (tabOnlineIndex.value) {
-      case 0:
-        source = onlineRooms;
-        break;
-
-      case 1:
-        source = replayRooms;
-        break;
-
-      case 2:
-        source = offlineRooms;
-        break;
-
-      default:
-        source = onlineRooms;
-    }
+    source = tabOnlineIndex.value == 1 ? offlineRooms : onlineRooms;
 
     List<LiveRoom> siteFiltered = source;
 
@@ -390,8 +374,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
         ? SettingsService.to.fav.favoriteRooms.v
         : switch (statusIndex) {
             0 => onlineRooms,
-            1 => replayRooms,
-            2 => offlineRooms,
+            1 => offlineRooms,
             _ => const <LiveRoom>[],
           };
     if (siteId == Sites.allSite) return source.length;
@@ -408,13 +391,10 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     _lastSyncedFavoriteSnapshot = _favoriteSnapshotSignature(roomsBase);
     final nextOnline = preview != null
         ? List<LiveRoom>.from(preview.onlineRooms)
-        : roomsBase.where((r) => r.isLiveNow && r.isRecord == false).toList();
+        : roomsBase.where((r) => r.isLiveNow).toList();
     final nextOffline = preview != null
         ? List<LiveRoom>.from(preview.offlineRooms)
-        : roomsBase.where((r) => !r.isPlayableNow).toList();
-    final nextReplay = preview != null
-        ? List<LiveRoom>.from(preview.replayRooms)
-        : roomsBase.where((r) => r.effectiveLiveStatus == LiveStatus.replay).toList();
+        : roomsBase.where((r) => !r.isLiveNow).toList();
 
     final currentAvailableSites = favoriteSitesForRooms(roomsBase);
     var nextVisibleTags = <LiveTag>[];
@@ -423,22 +403,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       final activeSite = currentAvailableSites[tabSiteIndex.value];
       List<LiveRoom> target;
 
-      switch (tabOnlineIndex.value) {
-        case 0:
-          target = nextOnline;
-          break;
-
-        case 1:
-          target = nextReplay;
-          break;
-
-        case 2:
-          target = nextOffline;
-          break;
-
-        default:
-          target = nextOnline;
-      }
+      target = tabOnlineIndex.value == 1 ? nextOffline : nextOnline;
       final Set<String> tagIds = {};
       final normalizedSiteId = activeSite.id.trim().toLowerCase();
 
@@ -462,22 +427,11 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       if (sa != sb) return sb.compareTo(sa);
       return _compareAudience(a, b);
     });
-    nextReplay.sort((a, b) {
-      if (selectedTagId.value == TagManagementController.allTagKey) {
-        return _compareAudience(a, b);
-      }
-      int sa = _getRoomTagScore(a);
-      int sb = _getRoomTagScore(b);
-      if (sa != sb) return sb.compareTo(sa);
-      return _compareAudience(a, b);
-    });
-
     // Build and sort plain lists first, then publish each result once. The old
     // clear/addAll/sort sequence notified every Obx grid several times for one
     // background refresh, causing visible hitches with many favourites.
     _assignIfSnapshotChanged(onlineRooms, nextOnline);
     _assignIfSnapshotChanged(offlineRooms, nextOffline);
-    _assignIfSnapshotChanged(replayRooms, nextReplay);
     _assignIfSnapshotChanged(visibleTags, nextVisibleTags);
   }
 
@@ -516,8 +470,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     }
     final source = switch (tabOnlineIndex.value) {
       0 => onlineRooms,
-      1 => replayRooms,
-      2 => offlineRooms,
+      1 => offlineRooms,
       _ => onlineRooms,
     };
     final siteId = sites[tabSiteIndex.value].id;

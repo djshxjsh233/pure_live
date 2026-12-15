@@ -75,7 +75,6 @@ void main() {
         'showPlatformBadge': false,
         'automaticPlatformBadge': false,
         'showAudience': true,
-        'showReplayBadge': true,
         'cornerRadius': 12,
       }),
     );
@@ -108,7 +107,6 @@ void main() {
     expect(mobile.showAnchorName, isTrue);
     expect(mobile.showPlatformBadge, isTrue);
     expect(mobile.showAudience, isFalse);
-    expect(mobile.showReplayBadge, isFalse);
     expect(mobile.layout, RoomCardLayout.compact);
     expect(mobile.cornerRadius, 27);
     expect(controller.presetFor(RoomCardViewport.mobile), RoomCardPreset.custom);

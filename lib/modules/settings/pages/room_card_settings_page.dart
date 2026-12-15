@@ -121,13 +121,6 @@ class _RoomCardSettingsPageState extends State<RoomCardSettingsPage> {
                 value: config.showAudience,
                 onChanged: (value) => controller.updateConfig(_viewport, config.copyWith(showAudience: value)),
               ),
-              _toggle(
-                icon: Remix.video_line,
-                title: i18n('room_card_show_replay'),
-                subtitle: i18n('room_card_show_replay_subtitle'),
-                value: config.showReplayBadge,
-                onChanged: (value) => controller.updateConfig(_viewport, config.copyWith(showReplayBadge: value)),
-              ),
             ]),
             const SizedBox(height: 20),
             context.buildGroupTitle(i18n('room_card_appearance')),

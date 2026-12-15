@@ -9,12 +9,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:pure_live/common/index.dart';
 import 'package:flame_barrage/flame_barrage.dart';
 import 'package:pure_live/common/global/platform_utils.dart';
-import 'package:pure_live/modules/live_play/states/ui_state.dart';
 import 'package:pure_live/modules/live_play/controllers/player_state.dart';
 import 'package:pure_live/modules/live_play/controllers/live_play_controller.dart';
 import 'package:pure_live/modules/live_play/widgets/danmaku/danmaku_message_actions.dart';
 import 'package:pure_live/modules/live_play/widgets/danmaku/danmaku_arrival_counter.dart';
-import 'package:pure_live/modules/live_play/widgets/local_interaction/local_danmaku_style_editor.dart';
 
 bool isDanmakuUserScrollStart(
   ScrollNotification notification, {
@@ -60,7 +58,6 @@ class DanmakuListView extends StatefulWidget {
 
 class DanmakuListViewState extends State<DanmakuListView> {
   final ScrollController _scrollController = createPureLiveScrollController();
-  final TextEditingController _composerController = TextEditingController();
 
   static const Duration throttleDuration = Duration(milliseconds: 80);
 
@@ -162,7 +159,6 @@ class DanmakuListViewState extends State<DanmakuListView> {
     windowFullscreenWorker?.dispose();
     presentationWorker?.dispose();
     throttleTimer?.cancel();
-    _composerController.dispose();
     _pendingMessageCount.dispose();
     _scrollController.dispose();
     _itemCache.clear();
@@ -250,19 +246,6 @@ class DanmakuListViewState extends State<DanmakuListView> {
     // Auto-resuming on ScrollEnd made that first swipe look ignored because
     // the next message batch immediately replaced the rows. The explicit
     // "return to live" button is the sole resume action.
-  }
-
-  void _sendLocalMessage() {
-    final text = _composerController.text.trim();
-    final local = controller.localInteractionController;
-    if (!local.enabled.v || text.isEmpty) return;
-    controller.emitLocalMessage(
-      local.createChat(text, platform: controller.site),
-      showAsDanmaku: local.showAsDanmaku.v,
-      delay: LivePlayController.localChatDeliveryDelay,
-    );
-    _composerController.clear();
-    ToastUtil.show(i18n('local_message_queued'));
   }
 
   void _removeActiveScrollPointer() {
@@ -383,57 +366,6 @@ class DanmakuListViewState extends State<DanmakuListView> {
                     ],
                   ),
                 ),
-                Obx(() {
-                  if (!controller.localInteractionController.enabled.v) return const SizedBox.shrink();
-                  final state = controller.state.value;
-                  final screenMode = state.ui.screenMode;
-                  return Material(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _composerController,
-                                textInputAction: TextInputAction.send,
-                                onSubmitted: (_) => _sendLocalMessage(),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  hintText: i18n('local_message_hint'),
-                                  prefixIcon: IconButton(
-                                    key: const ValueKey('portrait-local-danmaku-style'),
-                                    tooltip: i18n('local_danmaku_style'),
-                                    onPressed: () => showLocalDanmakuStyleEditor(
-                                      context,
-                                      controller: controller.localInteractionController,
-                                    ),
-                                    icon: Icon(
-                                      Icons.auto_awesome_rounded,
-                                      size: 19,
-                                      color: screenMode == VideoMode.normal
-                                          ? Theme.of(context).primaryColor
-                                          : Color(controller.localInteractionController.danmakuColor.v),
-                                    ),
-                                  ),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            IconButton.filled(
-                              tooltip: i18n('local_send_message'),
-                              onPressed: _sendLocalMessage,
-                              icon: const Icon(Icons.send_rounded),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
               ],
             ),
           ),

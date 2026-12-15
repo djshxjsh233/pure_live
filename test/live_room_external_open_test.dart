@@ -6,14 +6,9 @@ import 'package:pure_live/common/index.dart';
 import 'package:pure_live/modules/live_play/controllers/live_play_controller.dart';
 import 'package:pure_live/modules/live_play/states/live_play_state.dart';
 import 'package:pure_live/modules/live_play/states/room_state.dart';
-import 'package:pure_live/modules/live_play/widgets/local_interaction/local_interaction_controller.dart';
 
 // Constructor-only controller: do not start a player, timers, disk services or
 // network requests. The real menu entry method and launcher channel still run.
-class _Interaction extends Fake implements LocalInteractionController {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +33,6 @@ void main() {
     throwLaunch = false;
     pendingLaunch = null;
     // The fake dependency lifecycle is inert; no real service starts.
-    Get.lazyPut<LocalInteractionController>(() => _Interaction());
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method != 'launch') throw StateError('Unexpected launcher call: ${call.method}');
       launches.add(Map<Object?, Object?>.from(call.arguments as Map));
@@ -56,7 +50,6 @@ void main() {
       owner.state.close();
       owner.danmakuMessages.close();
       owner.danmakuPresentationRevision.close();
-      owner.localGiftEffect.close();
       owner.superChats.close();
     }
     owners.clear();

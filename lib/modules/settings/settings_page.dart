@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/modules/backup/backup_page.dart';
@@ -6,13 +8,12 @@ import 'package:pure_live/modules/settings/pages/theme_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/video_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/pip_danmaku_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/local_config_preveiw.dart';
-import 'package:pure_live/modules/settings/pages/general_settings_page.dart';
+import 'package:pure_live/modules/settings/pages/windows_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/platform_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/navigation_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/cache_data_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/network_proxy_settings_page.dart';
 import 'package:pure_live/modules/settings/pages/player_kernel_settings_page.dart';
-import 'package:pure_live/modules/settings/pages/local_interaction_settings_page.dart';
 
 class SettingsPage extends GetView<SettingsService> {
   const SettingsPage({super.key});
@@ -111,25 +112,16 @@ class SettingsPage extends GetView<SettingsService> {
           ]),
 
           const SizedBox(height: 20),
-          context.buildGroupTitle(i18n('local_interaction_settings')),
-          context.buildModernCard([
-            context.buildTile(
-              icon: Icons.auto_awesome_rounded,
-              title: i18n('local_interaction_title'),
-              subtitle: i18n('local_interaction_settings_desc'),
-              onTap: () => Get.to(() => const LocalInteractionSettingsPage()),
-            ),
-          ]),
-
           const SizedBox(height: 20),
-          context.buildGroupTitle(i18n("general_settings")),
+          context.buildGroupTitle(i18n("display_settings")),
           context.buildModernCard([
-            context.buildTile(
-              icon: Remix.settings_4_line,
-              title: i18n("general"),
-              subtitle: i18n("general_desc"),
-              onTap: () => Get.to(() => const GeneralSettingsPage()),
-            ),
+            if (Platform.isWindows)
+              context.buildTile(
+                icon: Remix.settings_4_line,
+                title: i18n("windows_settings"),
+                subtitle: i18n("windows_settings_desc"),
+                onTap: () => Get.to(() => const WindowsSettingsPage()),
+              ),
             context.buildTile(
               icon: Remix.menu_line,
               title: i18n("navigation_display_settings"),

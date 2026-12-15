@@ -98,21 +98,6 @@ class DisplayModeService {
     info.value = next;
   }
 
-  static Future<DisplayModeInfo?> setHighRefreshRate(bool enabled) async {
-    _ensureHandler();
-    try {
-      final result = await _channel.invokeMapMethod<dynamic, dynamic>('setHighRefreshRate', {'enabled': enabled});
-      if (result == null) return null;
-      final parsed = DisplayModeInfo.fromMap(result);
-      _publish(parsed);
-      return parsed;
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
-
   static Future<DisplayModeInfo?> refreshInfo() async {
     _ensureHandler();
     try {

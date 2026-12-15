@@ -4,19 +4,11 @@ import 'package:pure_live/modules/live_play/controllers/live_play_controller.dar
 import 'package:pure_live/modules/live_play/states/live_play_state.dart';
 import 'package:pure_live/modules/live_play/states/player_state.dart';
 import 'package:pure_live/modules/live_play/states/room_state.dart';
-import 'package:pure_live/modules/live_play/widgets/local_interaction/local_interaction_controller.dart';
 import 'package:pure_live/player/core/playback_source.dart';
-
-class _Interaction extends Fake implements LocalInteractionController {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() {
-    Get.lazyPut<LocalInteractionController>(() => _Interaction());
-  });
+  setUp(() {});
   tearDown(() => Get.reset());
 
   for (final hasPlaybackSource in [false, true]) {
@@ -41,7 +33,6 @@ void main() {
         owner.state.close();
         owner.danmakuMessages.close();
         owner.danmakuPresentationRevision.close();
-        owner.localGiftEffect.close();
         owner.superChats.close();
       }
     });
@@ -75,7 +66,6 @@ void main() {
         owner.state.close();
         owner.danmakuMessages.close();
         owner.danmakuPresentationRevision.close();
-        owner.localGiftEffect.close();
         owner.superChats.close();
       }
     });
@@ -116,7 +106,6 @@ void main() {
       owner.state.close();
       owner.danmakuMessages.close();
       owner.danmakuPresentationRevision.close();
-      owner.localGiftEffect.close();
       owner.superChats.close();
     }
   });
