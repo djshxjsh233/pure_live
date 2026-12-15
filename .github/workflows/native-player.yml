@@ -91,12 +91,27 @@ jobs:
             adb install -r apk/app-debug.apk
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
-            sleep 30
+            sleep 25
             adb exec-out screencap -p > evidence/01-home.png
-            adb shell input tap 540 2100
+            adb shell input tap 560 1525
+            sleep 2
+            adb shell input tap 405 2215
+            sleep 12
+            adb exec-out screencap -p > evidence/02-popular-site1.png
+            for i in 2 3 4 5 6; do adb shell input swipe 900 210 250 210 300; sleep 8; adb exec-out screencap -p > evidence/0${i}-popular-site.png; done
+            adb shell input swipe 250 210 900 210 300
             sleep 3
-            adb exec-out screencap -p > evidence/02-after-tap.png
-            for i in 1 2 3 4 5; do adb shell input swipe 900 1200 200 1200 300; sleep 4; adb exec-out screencap -p > evidence/1${i}-site-swipe.png; done
+            adb shell input swipe 250 210 900 210 300
+            sleep 8
+            adb exec-out screencap -p > evidence/07-back-site1.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/08-room-playing.png
+            adb shell input keyevent 3
+            sleep 5
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 8
+            adb exec-out screencap -p > evidence/09-after-background.png
             adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
             adb logcat -d > evidence/logcat.txt
             grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
