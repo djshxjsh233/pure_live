@@ -71,6 +71,7 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
       });
     }
     unawaited(initSharedMediaListener());
+    unawaited(VersionUtil.initPackageInfo());
     unawaited(initGlobalPlayer());
   }
 

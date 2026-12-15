@@ -154,6 +154,12 @@ jobs:
             adb shell input keyevent 4
             sleep 4
             adb exec-out screencap -p > evidence/10-back-to-list.png
+            adb shell input tap 675 2215
+            sleep 8
+            adb exec-out screencap -p > evidence/11-areas.png
+            adb shell input tap 135 2215
+            sleep 5
+            adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
             adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
             adb logcat -d > evidence/logcat.txt
             grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true

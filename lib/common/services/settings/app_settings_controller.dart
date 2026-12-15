@@ -37,8 +37,6 @@ class AppSettingsController extends GetxController {
   final RxInt asmrSleepMinutes = hiveInt('asmrSleepMinutes', 60);
   final RxBool enableRotateScreen = hiveBool('enableRotateScreen', false);
   final RxBool enableScreenKeepOn = hiveBool('enableScreenKeepOn', true);
-  final RxBool enableAutoCheckUpdate = hiveBool('enableAutoCheckUpdate', true);
-  final RxBool useGitHubOriginForUpdates = hiveBool('useGitHubOriginForUpdates', false);
   final RxBool enableFullScreenDefault = hiveBool('enableFullScreenDefault', false);
   late final RxString refreshRateModeName = hiveString('refreshRateMode', _initialRefreshRateMode());
   final RxBool preferRealOnlineCounts = hiveBool('preferRealOnlineCounts', false);
@@ -162,8 +160,6 @@ class AppSettingsController extends GetxController {
       'asmrSleepMinutes': asmrSleepMinutes.v,
       'enableRotateScreen': enableRotateScreen.v,
       'enableScreenKeepOn': enableScreenKeepOn.v,
-      'enableAutoCheckUpdate': enableAutoCheckUpdate.v,
-      'useGitHubOriginForUpdates': useGitHubOriginForUpdates.v,
       'enableFullScreenDefault': enableFullScreenDefault.v,
       'refreshRateMode': refreshRateMode.storageValue,
       'enableHighRefreshRate': refreshRateMode != AppRefreshRateMode.powerSaving,
@@ -189,8 +185,6 @@ class AppSettingsController extends GetxController {
       ),
       'enableRotateScreen': typed<bool>(json['enableRotateScreen'] ?? false),
       'enableScreenKeepOn': typed<bool>(json['enableScreenKeepOn'] ?? true),
-      'enableAutoCheckUpdate': typed<bool>(json['enableAutoCheckUpdate'] ?? true),
-      'useGitHubOriginForUpdates': typed<bool>(json['useGitHubOriginForUpdates'] ?? false),
       'enableFullScreenDefault': typed<bool>(json['enableFullScreenDefault'] ?? false),
       'preferRealOnlineCounts': typed<bool>(json['preferRealOnlineCounts'] ?? false),
       'realOnlinePlatforms': typed<List<String>>(
@@ -213,8 +207,6 @@ class AppSettingsController extends GetxController {
     asmrSleepMinutes.v = parsed['asmrSleepMinutes'];
     enableRotateScreen.v = parsed['enableRotateScreen'];
     enableScreenKeepOn.v = parsed['enableScreenKeepOn'];
-    enableAutoCheckUpdate.v = parsed['enableAutoCheckUpdate'];
-    useGitHubOriginForUpdates.v = parsed['useGitHubOriginForUpdates'];
     enableFullScreenDefault.v = parsed['enableFullScreenDefault'];
     setRefreshRateMode(parsed['refreshRateMode']);
     preferRealOnlineCounts.v = parsed['preferRealOnlineCounts'];
@@ -235,8 +227,6 @@ class AppSettingsController extends GetxController {
       'asmrSleepMinutes': (((app['asmrSleepMinutes'] as num?)?.toInt() ?? 60).clamp(1, maxSleepMinutes)).toInt(),
       'enableRotateScreen': app['enableRotateScreen'] ?? false,
       'enableScreenKeepOn': app['enableScreenKeepOn'] ?? true,
-      'enableAutoCheckUpdate': app['enableAutoCheckUpdate'] ?? true,
-      'useGitHubOriginForUpdates': app['useGitHubOriginForUpdates'] ?? false,
       'enableFullScreenDefault': app['enableFullScreenDefault'] ?? false,
       'refreshRateMode': refreshRateModeFromConfig(app).storageValue,
       'enableHighRefreshRate': refreshRateModeFromConfig(app) != AppRefreshRateMode.powerSaving,

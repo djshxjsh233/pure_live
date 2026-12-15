@@ -82,29 +82,6 @@ class _AboutPageState extends State<AboutPage> {
           context.buildGroupTitle(i18n("about")),
           const SizedBox(height: 8),
           context.buildModernCard([
-            context.buildTile(
-              icon: Remix.download_cloud_2_line,
-              title: i18n("online_update"),
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'v${VersionUtil.version}',
-                  style: AppTextStyles.t11.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w600),
-                ),
-              ),
-              stackTrailingOnNarrow: true,
-              onTap: () => Get.toNamed(RoutePath.kVersionPage),
-            ),
-            context.buildTile(
-              icon: Remix.history_line,
-              title: i18n("history"),
-              subtitle: i18n("history_desc"),
-              onTap: () => Get.toNamed(RoutePath.kVersionHistory),
-            ),
             context.buildTile(icon: Remix.shield_user_line, title: i18n("license"), onTap: openLicensePage),
           ]),
           const SizedBox(height: 24),

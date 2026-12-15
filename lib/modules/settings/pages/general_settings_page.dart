@@ -59,19 +59,6 @@ class GeneralSettingsPage extends GetView<SettingsService> {
                 value: SettingsService.to.app.enableNewWindowPlay,
                 icon: Icons.add_to_photos_outlined,
               ),
-            context.buildSwitchTile(
-              title: i18n('enable_auto_check_update'),
-              subtitle: "",
-              value: SettingsService.to.app.enableAutoCheckUpdate,
-              icon: Remix.refresh_line,
-            ),
-            context.buildSwitchTile(
-              title: i18n('use_github_origin_for_updates'),
-              subtitle: i18n('use_github_origin_for_updates_desc'),
-              value: SettingsService.to.app.useGitHubOriginForUpdates,
-              icon: Remix.github_line,
-              isLong: true,
-            ),
             if (Platform.isWindows) ...[
               Obx(() {
                 final startup = SettingsService.to.startup;

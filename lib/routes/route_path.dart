@@ -44,7 +44,6 @@ class RoutePath {
   static const kAbout = "/about";
 
   /// 版本历史记录
-  static const kVersionHistory = "/version_history";
 
   /// 历史记录
   static const kHistory = "/history";
@@ -97,7 +96,6 @@ class RoutePath {
 
   static const kKuaishouCookie = "/kuaishou_cookie";
 
-  static const kVersionPage = "/version_page";
 
   static const kRecordPage = "/record_mannager";
 
