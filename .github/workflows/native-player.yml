@@ -97,13 +97,36 @@ jobs:
             sleep 2
             adb shell input tap 405 2215
             sleep 12
-            adb exec-out screencap -p > evidence/02-popular-site1.png
-            for i in 2 3 4 5 6; do adb shell input swipe 900 210 250 210 300; sleep 8; adb exec-out screencap -p > evidence/0${i}-popular-site.png; done
-            adb shell input swipe 250 210 900 210 300
+            adb exec-out screencap -p > evidence/02-popular-bilibili.png
+            adb shell input tap 480 200
+            sleep 10
+            adb exec-out screencap -p > evidence/03-popular-douyu.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/03b-douyu-room.png
+            adb shell input keyevent 4
             sleep 3
-            adb shell input swipe 250 210 900 210 300
+            adb shell input tap 660 200
+            sleep 10
+            adb exec-out screencap -p > evidence/04-popular-huya.png
+            adb shell input tap 270 650
+            sleep 20
+            adb exec-out screencap -p > evidence/04b-huya-room.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input tap 845 200
+            sleep 10
+            adb exec-out screencap -p > evidence/05-popular-douyin.png
+            adb shell input swipe 900 200 250 200 300
+            sleep 2
+            adb shell input tap 775 200
+            sleep 10
+            adb exec-out screencap -p > evidence/06-popular-kuaishou.png
+            adb shell input swipe 250 200 900 200 300
+            sleep 2
+            adb shell input tap 285 200
             sleep 8
-            adb exec-out screencap -p > evidence/07-back-site1.png
+            adb exec-out screencap -p > evidence/07-back-bilibili.png
             adb shell input tap 270 650
             sleep 20
             adb exec-out screencap -p > evidence/08-room-playing.png
