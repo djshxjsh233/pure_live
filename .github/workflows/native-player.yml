@@ -292,15 +292,23 @@ jobs:
             adb shell input keyevent 66
             sleep 25
             adb exec-out screencap -p > evidence/12i-search-douyin-title-kw.png
-            adb shell input keyevent 4
-            sleep 2
-            adb shell input keyevent 4
-            sleep 3
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 10
             adb shell input tap 70 210
-            sleep 2
-            adb shell input tap 220 300
+            sleep 3
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "设置" "Settings" || adb shell input tap 220 300
             sleep 5
-            for i in 1 2 3 4 5 6; do echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "三方认证" "Third-party Authentication" && break; adb shell input swipe 540 1800 540 700 400; sleep 2; done
+            adb exec-out screencap -p > evidence/13-settings-top.png
+            adb shell input swipe 540 1800 540 600 400
+            sleep 2
+            adb shell input swipe 540 1800 540 600 400
+            sleep 2
+            adb exec-out screencap -p > evidence/14-settings-bottom.png
+            adb shell input swipe 540 600 540 1800 400
+            sleep 2
+            adb shell input swipe 540 600 540 1800 400
+            sleep 2
+            for i in 1 2 3 4 5 6 7 8; do echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "三方认证" "Third-party Authentication" && break; adb shell input swipe 540 1800 540 700 400; sleep 2; done
             sleep 5
             adb exec-out screencap -p > evidence/15-account-page.png
             echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "虎牙" "Huya" || true
