@@ -300,42 +300,25 @@ jobs:
             sleep 2
             adb shell input tap 220 300
             sleep 5
-            adb exec-out screencap -p > evidence/13-settings-top.png
-            adb shell input swipe 540 1800 540 600 400
-            sleep 2
-            adb shell input swipe 540 1800 540 600 400
-            sleep 2
-            adb exec-out screencap -p > evidence/14-settings-bottom.png
-            tap_text() {
-              adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-              adb pull /sdcard/ui.xml evidence/ui.xml > /dev/null 2>&1
-              python3 -c "import re,sys; t=open('evidence/ui.xml',encoding='utf-8',errors='ignore').read(); m=re.search(r'text=\"' + re.escape(sys.argv[1]) + r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"', t); print((int(m.group(1))+int(m.group(3)))//2, (int(m.group(2))+int(m.group(4)))//2) if m else sys.exit(1)" "$1" > evidence/tap.txt && adb shell input tap $(cat evidence/tap.txt)
-            }
-            adb shell input keyevent 4
-            sleep 3
-            adb shell input tap 70 210
-            sleep 2
-            adb shell input tap 220 300
-            sleep 5
-            for i in 1 2 3 4 5 6; do tap_text "三方认证" && break; adb shell input swipe 540 1800 540 700 400; sleep 2; done
+            for i in 1 2 3 4 5 6; do echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "三方认证" "Third-party Authentication" && break; adb shell input swipe 540 1800 540 700 400; sleep 2; done
             sleep 5
             adb exec-out screencap -p > evidence/15-account-page.png
-            tap_text "虎牙" || true
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "虎牙" "Huya" || true
             sleep 15
             adb exec-out screencap -p > evidence/16-login-huya.png
             adb shell input keyevent 4
             sleep 3
-            tap_text "抖音" || true
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "抖音" "Douyin" || true
             sleep 15
             adb exec-out screencap -p > evidence/17-login-douyin.png
             adb shell input keyevent 4
             sleep 3
-            tap_text "快手" || true
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "快手" "Kuaishou" || true
             sleep 15
             adb exec-out screencap -p > evidence/18-login-kuaishou.png
             adb shell input keyevent 4
             sleep 3
-            tap_text "斗鱼" || true
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHIndGV4dD0iJyArIHJlLmVzY2FwZShsYWJlbCkgKyByJyJbXj5dKmJvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHQpCiAgICBpZiBtOgogICAgICAgIHggPSAoaW50KG0uZ3JvdXAoMSkpICsgaW50KG0uZ3JvdXAoMykpKSAvLyAyCiAgICAgICAgeSA9IChpbnQobS5ncm91cCgyKSkgKyBpbnQobS5ncm91cCg0KSkpIC8vIDIKICAgICAgICBvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHt4fSB7eX0nKQogICAgICAgIHN5cy5leGl0KDApCnN5cy5leGl0KDEpCg== | base64 -d | python3 - "斗鱼" "Douyu" || true
             sleep 15
             adb exec-out screencap -p > evidence/19-login-douyu.png
             adb shell input keyevent 4
