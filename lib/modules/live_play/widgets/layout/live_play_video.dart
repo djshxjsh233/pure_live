@@ -36,7 +36,10 @@ class LivePlayVideo extends StatelessWidget {
           if (videoController == null) {
             return switch (livePlayPlaceholderFor(state.room)) {
               LivePlayPlaceholder.loading => const VideoLoading(),
-              LivePlayPlaceholder.loadFailed => RoomLoadFailedWidget(onRetry: controller.onInitPlayerState),
+              LivePlayPlaceholder.loadFailed => RoomLoadFailedWidget(
+                onRetry: controller.onInitPlayerState,
+                message: state.room.loadError,
+              ),
               LivePlayPlaceholder.notLiving => NotLivingVideoWidget(controller: controller),
             };
           }
@@ -77,9 +80,10 @@ LivePlayPlaceholder livePlayPlaceholderFor(RoomState room) {
 bool shouldFloatAfterLivePlayExit(RoomState room, {required bool hasVideo}) => hasVideo && room.loadError == null;
 
 class RoomLoadFailedWidget extends StatelessWidget {
-  const RoomLoadFailedWidget({super.key, required this.onRetry});
+  const RoomLoadFailedWidget({super.key, required this.onRetry, this.message});
 
   final Future<Object?> Function() onRetry;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +96,9 @@ class RoomLoadFailedWidget extends StatelessWidget {
             const Icon(Icons.error_outline_rounded, color: Colors.white70, size: 36),
             const SizedBox(height: 8),
             Text(
-              i18n('get_room_info_failed_retry'),
+              (message != null && RegExp(r'[\u4e00-\u9fff]').hasMatch(message!))
+                  ? message!
+                  : i18n('get_room_info_failed_retry'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white),
             ),

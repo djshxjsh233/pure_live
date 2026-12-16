@@ -617,8 +617,11 @@ class LivePlayController extends GetxController
       return liveRoom;
     } catch (e) {
       if (!_isRoomLoadCurrent(loadEpoch, roomId, requestedPlatform)) return LiveRoom();
-      updateRoom(isLoading: false, loadError: e.toString());
-      ToastUtil.show(i18n('get_room_info_failed_retry'));
+      final message = e.toString();
+      updateRoom(isLoading: false, loadError: message);
+      // Classified site errors already carry a Chinese, actionable message;
+      // anything else keeps the generic retry hint.
+      ToastUtil.show(RegExp(r'[\u4e00-\u9fff]').hasMatch(message) ? message : i18n('get_room_info_failed_retry'));
       return LiveRoom();
     }
   }

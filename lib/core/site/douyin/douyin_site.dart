@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/model/live_category.dart';
+import 'package:pure_live/core/common/core_error.dart';
 import 'package:pure_live/core/common/core_log.dart';
 import 'package:pure_live/model/live_anchor_item.dart';
 import 'package:pure_live/core/common/http_client.dart';
@@ -15,6 +17,30 @@ import 'package:pure_live/core/site/douyin/douyin_search.dart';
 import 'package:pure_live/core/utils/douyin/douyin_utils.dart';
 import 'package:pure_live/core/utils/douyin/douyin_request_params.dart';
 import 'package:pure_live/core/utils/live_quality_label.dart';
+
+/// Why a Douyin room fetch failed, classified so the UI can tell the user
+/// what to do instead of showing a black screen with a generic toast.
+enum DouyinFetchFailureKind { timeout, network, http, empty, parse, riskControl, notFound, unknown }
+
+class DouyinRoomFetchException implements Exception {
+  DouyinRoomFetchException(this.kind, this.userMessage, {this.detail = ''});
+  final DouyinFetchFailureKind kind;
+  final String userMessage;
+  final String detail;
+  String get reason => switch (kind) {
+    DouyinFetchFailureKind.timeout => 'timeout',
+    DouyinFetchFailureKind.network => 'network',
+    DouyinFetchFailureKind.http => detail.isEmpty ? 'http' : 'http$detail',
+    DouyinFetchFailureKind.empty => 'empty',
+    DouyinFetchFailureKind.parse => 'parse',
+    DouyinFetchFailureKind.riskControl => detail.isEmpty ? 'risk' : 'risk$detail',
+    DouyinFetchFailureKind.notFound => 'notfound',
+    DouyinFetchFailureKind.unknown => 'unknown',
+  };
+  bool get retryable => kind != DouyinFetchFailureKind.notFound;
+  @override
+  String toString() => userMessage;
+}
 
 class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
   @override
@@ -517,18 +543,78 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     return resolveRoomDetailHtmlFirst(
       html: () => _getRoomDetailByWebRidHtml(webRid),
       api: () => _getRoomDetailByWebRidApi(webRid),
+      onRoundRetry: _refreshAnonymousCookie,
     );
   }
 
-  /// HTML-first resolution with API fallback, split out so the order and
-  /// the fallback are unit-testable without network access. The log marker
-  /// records which path actually produced the room; debugPrint keeps it in
-  /// logcat even when the persistent in-app log is disabled.
+  /// Drops a cached anonymous cookie so the next round mints a fresh
+  /// ttwid. A user-supplied login cookie is never touched.
+  void _refreshAnonymousCookie() {
+    try {
+      if (SettingsService.to.cookieManager.douyinCookie.v.isEmpty) {
+        cookie = '';
+        _anonymousCookieRequest = null;
+      }
+    } catch (_) {
+      // Settings not ready (tests); nothing to refresh.
+    }
+  }
+
+  @visibleForTesting
+  static DouyinRoomFetchException classifyFetchError(Object error) {
+    if (error is DouyinRoomFetchException) return error;
+    if (error is TimeoutException) {
+      return DouyinRoomFetchException(DouyinFetchFailureKind.timeout, '抖音取流超时，请检查网络后重试');
+    }
+    if (error is HttpError && error.statusCode != 0) {
+      final code = error.statusCode;
+      if (code == 401 || code == 403 || code == 429) {
+        return DouyinRoomFetchException(
+          DouyinFetchFailureKind.riskControl,
+          '抖音拒绝了请求（可能触发风控），请稍后重试或在设置中登录抖音后重试',
+          detail: '$code',
+        );
+      }
+      if (code == 404) {
+        return DouyinRoomFetchException(DouyinFetchFailureKind.notFound, '抖音直播间不存在或已下播', detail: '$code');
+      }
+      return DouyinRoomFetchException(DouyinFetchFailureKind.http, '抖音服务器返回异常（HTTP $code），请稍后重试', detail: '$code');
+    }
+    final text = error.toString();
+    if (text.contains('2483') ||
+        text.contains('验证码') ||
+        text.toLowerCase().contains('captcha') ||
+        text.contains('登录') && text.contains('失效')) {
+      return DouyinRoomFetchException(DouyinFetchFailureKind.riskControl, '抖音需要登录或验证，请在设置中登录抖音后重试');
+    }
+    if (text.contains('发送HEAD请求失败') ||
+        text.contains('发送GET请求失败') ||
+        text.contains('SocketException') ||
+        text.contains('Connection')) {
+      return DouyinRoomFetchException(DouyinFetchFailureKind.network, '网络连接失败，请检查网络后重试');
+    }
+    if (error is FormatException || error is RangeError || error is TypeError || error is NoSuchMethodError) {
+      return DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试');
+    }
+    return DouyinRoomFetchException(DouyinFetchFailureKind.unknown, '获取抖音直播间失败，请稍后重试');
+  }
+
+  /// HTML-first resolution with API fallback and one bounded whole-round
+  /// retry. A single transient failure (HEAD hiccup, empty render data,
+  /// stale anonymous ttwid) used to black-screen the room; now both paths
+  /// get a second round after a short backoff and a fresh anonymous
+  /// cookie, each attempt is time-boxed, a live room without any playable
+  /// stream counts as a failure instead of a black picture, and the final
+  /// error is classified for the UI. Offline rooms return immediately.
   @visibleForTesting
   static Future<LiveRoom> resolveRoomDetailHtmlFirst({
     required Future<LiveRoom> Function() html,
     required Future<LiveRoom> Function() api,
     void Function(String message)? log,
+    int maxRounds = 2,
+    Duration retryDelay = const Duration(milliseconds: 900),
+    Duration attemptTimeout = const Duration(seconds: 15),
+    void Function()? onRoundRetry,
   }) async {
     void emit(String message) {
       CoreLog.d(message);
@@ -536,17 +622,44 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       log?.call(message);
     }
 
-    try {
-      final result = await html();
-      emit('douyin fetch via html');
-      return result;
-    } catch (e) {
-      CoreLog.error(e);
-      emit('douyin fetch via html failed, falling back to api: $e');
+    Future<LiveRoom> attempt(String via, Future<LiveRoom> Function() fetch, int round) async {
+      final room = await fetch().timeout(attemptTimeout);
+      if (room.isLiveNow && parseStreamQualities(room.data).isEmpty) {
+        throw DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试');
+      }
+      emit('douyin fetch attempt=$round via $via ok');
+      if (round == 1 && via == 'html') emit('douyin fetch via html');
+      if (via == 'api') emit('douyin fetch via api');
+      return room;
     }
-    final result = await api();
-    emit('douyin fetch via api');
-    return result;
+
+    DouyinRoomFetchException? lastError;
+    for (var round = 1; round <= maxRounds; round++) {
+      if (round > 1) {
+        emit('douyin fetch retry round=$round reason=${lastError?.reason}');
+        onRoundRetry?.call();
+        if (retryDelay > Duration.zero) await Future<void>.delayed(retryDelay);
+      }
+      try {
+        return await attempt('html', html, round);
+      } catch (e) {
+        lastError = classifyFetchError(e);
+        CoreLog.error(e);
+        emit('douyin fetch attempt=$round via html fail reason=${lastError.reason}: $e');
+        if (!lastError.retryable) throw lastError;
+        emit('douyin fetch via html failed, falling back to api: $e');
+      }
+      try {
+        return await attempt('api', api, round);
+      } catch (e) {
+        lastError = classifyFetchError(e);
+        CoreLog.error(e);
+        emit('douyin fetch attempt=$round via api fail reason=${lastError.reason}: $e');
+        if (!lastError.retryable) throw lastError;
+      }
+    }
+    emit('douyin fetch failed after $maxRounds rounds reason=${lastError?.reason}');
+    throw lastError ?? DouyinRoomFetchException(DouyinFetchFailureKind.unknown, '获取抖音直播间失败，请稍后重试');
   }
 
   /// 通过WebRid访问直播间API，从API中获取直播间信息
@@ -698,6 +811,12 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     );
 
     var renderData = RegExp(r'\{\\"state\\":\{\\"appStore.*?\]\\n').firstMatch(result)?.group(0) ?? "";
+    if (renderData.isEmpty) {
+      if (result.contains('验证码') || result.toLowerCase().contains('captcha') || result.contains('verify')) {
+        throw DouyinRoomFetchException(DouyinFetchFailureKind.riskControl, '抖音需要验证，请在设置中登录抖音后重试');
+      }
+      throw DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试');
+    }
     var str = renderData.trim().replaceAll('\\"', '"').replaceAll(r"\\", r"\").replaceAll(']\\n', "");
 
     var renderDataJson = json.decode(str);
@@ -718,8 +837,22 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     var targetUrl = DouyinUtils.buildRequestUrl("https://live.douyin.com/webcast/room/web/enter/", queryParams);
     CoreLog.d("targetUrl: $targetUrl");
     var result = await HttpClient.instance.getJson(targetUrl, header: requestHeader);
-
-    return result["data"];
+    final statusCode = int.tryParse(result?["status_code"]?.toString() ?? '') ?? 0;
+    if (statusCode != 0) {
+      if (statusCode == 2483) {
+        throw DouyinRoomFetchException(
+          DouyinFetchFailureKind.riskControl,
+          '抖音需要登录或验证，请在设置中登录抖音后重试',
+          detail: '$statusCode',
+        );
+      }
+      throw DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试', detail: '$statusCode');
+    }
+    final data = result?["data"];
+    if (data is! Map || data["data"] is! List || (data["data"] as List).isEmpty) {
+      throw DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试');
+    }
+    return data;
   }
 
   /// 通过roomId获取直播间信息
