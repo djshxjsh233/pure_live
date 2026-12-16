@@ -273,6 +273,16 @@ class _SearchOptions extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                     ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const PureLiveBoundedScrollPhysics(),
+                clipBehavior: Clip.hardEdge,
+                child: Row(
+                  children: [
                     FilterChip(
                       avatar: const Icon(Icons.offline_bolt_rounded, size: 17),
                       label: Text(i18n('search_include_offline')),
