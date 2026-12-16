@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8110" evidence/version-overlay.txt
+            grep -q "versionCode=8111" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -225,6 +225,8 @@ jobs:
             sleep 5
             adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
             adb shell input tap 985 210
+            sleep 2
+            adb shell input tap 800 365
             sleep 4
             adb exec-out screencap -p > evidence/12b-search-page.png
             adb shell input tap 540 210
