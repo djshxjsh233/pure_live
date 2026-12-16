@@ -682,7 +682,7 @@ class DouyinSearch {
     // The feed rotates rooms between calls; a few parallel pulls widen the
     // net so a currently-live streamer is likely to be in the scan.
     final payloads = await Future.wait(
-      List.generate(24, (_) async {
+      List.generate(48, (_) async {
         try {
           return await HttpClient.instance.getJson(
             'https://live.douyin.com/webcast/feed/',
