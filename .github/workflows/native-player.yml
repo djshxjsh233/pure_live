@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8113" evidence/version-overlay.txt
+            grep -q "versionCode=8114" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -259,7 +259,7 @@ jobs:
             for i in 1 2 3 4 5 6 7 8 9 10 11 12; do curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" "https://live.douyin.com/webcast/feed/?aid=6383&app_name=douyin_web&need_map=1&is_draw=1&inner_from_drawer=0&enter_source=web_homepage_hot_web_live_card&source_key=web_homepage_hot_web_live_card" >> evidence/douyin-feed.json; done
             grep -o '"nickname":"[^"]*"' evidence/douyin-feed.json | head -20 > evidence/douyin-live-nicks.txt || true
             cat evidence/douyin-live-nicks.txt
-            python3 -c "import re; t=open('evidence/douyin-feed.json',encoding='utf-8',errors='ignore').read(); n=re.findall(r'\"nickname\":\"([^\"]+)\"',t); ti=re.findall(r'\"title\":\"([^\"]+)\"',t); nk=[re.search(r'[A-Za-z0-9]{3,}',x).group(0) for x in n if re.search(r'[A-Za-z0-9]{3,}',x)]; tk=[re.search(r'[A-Za-z0-9]{3,}',x).group(0) for x in ti if re.search(r'[A-Za-z0-9]{3,}',x)]; open('evidence/douyin-live-nick.txt','w').write(nk[0] if nk else 'live'); open('evidence/douyin-live-title-kw.txt','w').write(tk[0] if tk else 'live'); print(n[:5],ti[:5],nk[:3],tk[:3])" | tee evidence/douyin-live-probe.txt
+            python3 -c "import re; t=open('evidence/douyin-feed.json',encoding='utf-8',errors='ignore').read(); n=re.findall(r'\"nickname\":\"([^\"]+)\"',t); ti=re.findall(r'\"title\":\"([^\"]+)\"',t); nk=[re.search(r'[A-Za-z0-9]{3,}',x).group(0) for x in n if re.search(r'[A-Za-z0-9]{3,}',x)]; tk=[re.search(r'[A-Za-z0-9]{3,}',x).group(0) for x in ti if re.search(r'[A-Za-z0-9]{3,}',x)]; open('evidence/douyin-live-nick.txt','w').write(max(set(nk),key=nk.count) if nk else 'live'); open('evidence/douyin-live-title-kw.txt','w').write(max(set(tk),key=tk.count) if tk else 'live'); print(n[:5],ti[:5],nk[:3],tk[:3])" | tee evidence/douyin-live-probe.txt
             adb shell input tap 800 365
             sleep 2
             adb shell input tap 560 535
