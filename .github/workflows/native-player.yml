@@ -242,16 +242,16 @@ jobs:
             sleep 3
             adb shell input tap 540 210
             sleep 1
-            adb shell input keycombination 113 29
-            adb shell input keyevent 67
+            adb shell input keyevent 123
+            for i in $(seq 1 40); do adb shell input keyevent 67; done
             adb shell input text yyfyyf
             adb shell input keyevent 66
             sleep 18
             adb exec-out screencap -p > evidence/12e-search-streamer-yyfyyf.png
             adb shell input tap 540 210
             sleep 1
-            adb shell input keycombination 113 29
-            adb shell input keyevent 67
+            adb shell input keyevent 123
+            for i in $(seq 1 40); do adb shell input keyevent 67; done
             adb shell input text DOTA2
             adb shell input keyevent 66
             sleep 18
@@ -266,8 +266,8 @@ jobs:
             sleep 1
             adb shell input tap 540 210
             sleep 1
-            adb shell input keycombination 113 29
-            adb shell input keyevent 67
+            adb shell input keyevent 123
+            for i in $(seq 1 40); do adb shell input keyevent 67; done
             adb shell input text "$(cat evidence/douyin-live-nick.txt)"
             sleep 1
             adb exec-out screencap -p > evidence/12g0-search-douyin-nick-input.png
@@ -285,8 +285,8 @@ jobs:
             sleep 1
             adb shell input tap 540 210
             sleep 1
-            adb shell input keycombination 113 29
-            adb shell input keyevent 67
+            adb shell input keyevent 123
+            for i in $(seq 1 40); do adb shell input keyevent 67; done
             adb shell input text "$(cat evidence/douyin-live-title-kw.txt)"
             sleep 1
             adb shell input keyevent 66
