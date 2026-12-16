@@ -185,7 +185,6 @@ dependency_overrides:
   # packages and Flutter SDK pins are migrated and regression-tested here.
   _fe_analyzer_shared: 108.0.0
   analyzer: 14.4.0
-  cli_util: 0.6.0
   dbus: 0.8.0
   file_picker_linux: 2.0.1
   material_color_utilities: 0.13.1
