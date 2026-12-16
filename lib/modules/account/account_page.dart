@@ -50,7 +50,7 @@ class AccountPage extends GetView<AccountController> {
                 context,
                 logo: 'assets/images/huya.png',
                 title: i18n("site_huya"),
-                subtitle: isLogined ? i18n("logined") : i18n("set_cookie"),
+                subtitle: isLogined ? i18n("logined") : i18n("not_logged_in"),
                 isLogined: isLogined,
                 onTap: () => isLogined
                     ? _showLogoutDialog(
@@ -58,7 +58,7 @@ class AccountPage extends GetView<AccountController> {
                         accountName: i18n('site_huya'),
                         onConfirm: () => cookie.huyaCookie.v = "",
                       )
-                    : Get.toNamed(RoutePath.kHuyaCookie),
+                    : Get.toNamed(RoutePath.kHuyaWebLogin),
               );
             }),
             Obx(() {
@@ -71,7 +71,7 @@ class AccountPage extends GetView<AccountController> {
                     ? controller.douyinNickName.value.isNotEmpty
                           ? controller.douyinNickName.value
                           : i18n("logined")
-                    : i18n("set_cookie"),
+                    : i18n("not_logged_in"),
                 isLogined: isLogined,
                 onTap: () => isLogined
                     ? _showLogoutDialog(
@@ -79,7 +79,7 @@ class AccountPage extends GetView<AccountController> {
                         accountName: i18n('site_douyin'),
                         onConfirm: () => cookie.douyinCookie.v = "",
                       )
-                    : Get.toNamed(RoutePath.kDouyinCookie),
+                    : Get.toNamed(RoutePath.kDouyinWebLogin),
               );
             }),
 
@@ -89,7 +89,7 @@ class AccountPage extends GetView<AccountController> {
                 context,
                 logo: 'assets/images/kuaishou.png',
                 title: i18n("site_kuaishou"),
-                subtitle: isLogined ? i18n("logined") : i18n("set_cookie"),
+                subtitle: isLogined ? i18n("logined") : i18n("not_logged_in"),
                 isLogined: isLogined,
                 onTap: () => isLogined
                     ? _showLogoutDialog(
@@ -97,7 +97,7 @@ class AccountPage extends GetView<AccountController> {
                         accountName: i18n('site_kuaishou'),
                         onConfirm: () => cookie.kuaishouCookie.v = "",
                       )
-                    : Get.toNamed(RoutePath.kKuaishouCookie),
+                    : Get.toNamed(RoutePath.kKuaishouWebLogin),
               );
             }),
             Obx(() {
@@ -114,7 +114,7 @@ class AccountPage extends GetView<AccountController> {
                 logo: 'assets/images/douyu.png',
                 title: i18n('site_douyu'),
                 subtitle: switch (session) {
-                  DouyuSessionState.none => i18n('set_cookie'),
+                  DouyuSessionState.none => i18n('not_logged_in'),
                   DouyuSessionState.valid => i18n('cookie_saved_local'),
                   DouyuSessionState.expiredRefreshable => i18n('douyu_session_renewable'),
                   DouyuSessionState.guest || DouyuSessionState.expired => i18n('douyu_session_needs_cookie'),
@@ -127,8 +127,8 @@ class AccountPage extends GetView<AccountController> {
                         onConfirm: () => cookie.douyuCookie.v = '',
                       )
                     // A cookie that no longer holds a session is replaced, not
-                    // signed out of: the editor is where the viewer fixes it.
-                    : Get.toNamed(RoutePath.kDouyuAccountCookie),
+                    // signed out of: web login is where the viewer fixes it.
+                    : Get.toNamed(RoutePath.kDouyuWebLogin),
               );
             }),
           ]),

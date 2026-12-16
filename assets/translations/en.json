@@ -1496,7 +1496,7 @@
   "douyu_cookie_expired_refreshable": "Session expired at {time}; saved, and the next playback renews it with LTP0",
   "douyu_cookie_expired": "Session expired at {time} and the cookie has no LTP0: paste a fresh one",
   "douyu_session_renewable": "Session expired; renewed automatically on playback",
-  "douyu_session_needs_cookie": "Session is no longer valid; tap to paste a new cookie",
+  "douyu_session_needs_cookie": "Session is no longer valid; tap to sign in again",
   "douyu_cookie_valid_no_expiry": "Session valid (the cookie carries no expiry; add LTP0 to renew it automatically)",
   "douyu_cookie_valid_auto_renew": "Session valid (about 7 days, until {time}); LTP0 is configured, so it renews before expiring",
   "douyu_cookie_valid_needs_repaste": "Session valid (about 7 days, until {time}); no LTP0 configured, so it needs pasting again after that",
@@ -1540,5 +1540,10 @@
   "search_mode_title": "Title",
   "search_hint_room_id": "Enter room number or paste room link",
   "search_hint_streamer": "Search by streamer name",
-  "search_hint_title": "Search by room title"
+  "search_hint_title": "Search by room title",
+  "site_web_login_title": "{name} Account Login",
+  "site_web_login_hint": "Sign in on the official {name} page (QR code or SMS). The Cookie is saved automatically and stays on this device.",
+  "site_web_login_saving": "Signed in. Saving the Cookie…",
+  "site_web_login_cookie_failed": "Browser Cookie reading was interrupted. Continue signing in or try again",
+  "manual_cookie": "Paste manually"
 }

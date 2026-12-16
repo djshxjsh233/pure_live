@@ -1496,7 +1496,7 @@
   "douyu_cookie_expired_refreshable": "登录态已过期（{time}）；已保存，下次播放会自动用 LTP0 续期",
   "douyu_cookie_expired": "登录态已过期（{time}），且 Cookie 里没有 LTP0，需要重新获取",
   "douyu_session_renewable": "登录态已过期，播放时自动续期",
-  "douyu_session_needs_cookie": "登录态已失效，点按重新粘贴 Cookie",
+  "douyu_session_needs_cookie": "登录态已失效，点按重新登录",
   "douyu_cookie_valid_no_expiry": "登录态有效（Cookie 未提供到期时间；如需自动续期请补上 LTP0）",
   "douyu_cookie_valid_auto_renew": "登录态有效（约 7 天，预计 {time} 到期）；已配置 LTP0，到期前会自动续期",
   "douyu_cookie_valid_needs_repaste": "登录态有效（约 7 天，预计 {time} 到期）；未配置 LTP0，到期后需要重新粘贴",
@@ -1540,5 +1540,10 @@
   "search_mode_title": "标题",
   "search_hint_room_id": "输入房间号或粘贴直播间链接",
   "search_hint_streamer": "输入主播名字搜索",
-  "search_hint_title": "输入直播间标题搜索"
+  "search_hint_title": "输入直播间标题搜索",
+  "site_web_login_title": "{name}账号登录",
+  "site_web_login_hint": "在{name}官方页面完成登录（扫码或短信），登录成功后自动保存 Cookie 并返回；Cookie 仅保存在本机。",
+  "site_web_login_saving": "登录成功，正在保存 Cookie…",
+  "site_web_login_cookie_failed": "浏览器 Cookie 读取中断，请继续登录或重试",
+  "manual_cookie": "手动粘贴"
 }

@@ -62,15 +62,27 @@ void main() {
     expect(names.where((name) => name == RoutePath.kDouyinCookie), hasLength(1));
     expect(names.where((name) => name == RoutePath.kDouyuCookie), hasLength(1));
     expect(names.where((name) => name == RoutePath.kDouyuAccountCookie), hasLength(1));
+    // Official web login is the primary entry for the four sites; the manual
+    // cookie pages stay registered exactly once as the paste fallback.
+    for (final route in [
+      RoutePath.kDouyinWebLogin,
+      RoutePath.kKuaishouWebLogin,
+      RoutePath.kDouyuWebLogin,
+      RoutePath.kHuyaWebLogin,
+      RoutePath.kHuyaCookie,
+      RoutePath.kKuaishouCookie,
+    ]) {
+      expect(names.where((name) => name == route), hasLength(1), reason: route);
+    }
   });
 
-  testWidgets('Douyin account row opens the canonical cookie route', (tester) async {
+  testWidgets('Douyin account row opens the official web login route', (tester) async {
     await _pumpAccountPage(tester, english);
     final douyin = find.text('Douyin');
     await _scrollPageUntilHitTestable(tester, douyin);
     await tester.tap(douyin.hitTestable());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('canonical-douyin-cookie')), findsOneWidget);
+    expect(find.byKey(const ValueKey('douyin-web-login')), findsOneWidget);
     expect(find.byKey(const ValueKey('legacy-douyu-cookie')), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -181,13 +193,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Douyu account row opens its distinct editor without reusing the legacy Douyin alias', (tester) async {
+  testWidgets('Douyu account row opens web login without reusing the legacy Douyin alias', (tester) async {
     await _pumpAccountPage(tester, english);
     final douyu = find.text('Douyu');
     await _scrollPageUntilHitTestable(tester, douyu);
     await tester.tap(douyu.hitTestable());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('canonical-douyu-cookie')), findsOneWidget);
+    expect(find.byKey(const ValueKey('douyu-web-login')), findsOneWidget);
     expect(find.byKey(const ValueKey('legacy-douyu-cookie')), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -227,10 +239,7 @@ void main() {
       find.descendant(of: tile, matching: find.text(english['douyu_session_needs_cookie'] as String)),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: tile, matching: find.text('Cookie saved on this device')),
-      findsNothing,
-    );
+    expect(find.descendant(of: tile, matching: find.text('Cookie saved on this device')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
@@ -273,12 +282,20 @@ Future<void> _pumpAccountPage(WidgetTester tester, Map<String, dynamic> translat
           getPages: [
             GetPage(name: '/', page: () => const AccountPage()),
             GetPage(
+              name: RoutePath.kDouyinWebLogin,
+              page: () => const Scaffold(key: ValueKey('douyin-web-login')),
+            ),
+            GetPage(
               name: RoutePath.kDouyinCookie,
               page: () => const Scaffold(key: ValueKey('canonical-douyin-cookie')),
             ),
             GetPage(
               name: RoutePath.kDouyuCookie,
               page: () => const Scaffold(key: ValueKey('legacy-douyu-cookie')),
+            ),
+            GetPage(
+              name: RoutePath.kDouyuWebLogin,
+              page: () => const Scaffold(key: ValueKey('douyu-web-login')),
             ),
             GetPage(
               name: RoutePath.kDouyuAccountCookie,

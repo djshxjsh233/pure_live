@@ -530,13 +530,28 @@ class KuaishowSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
   Future<List<LiveRoom>> searchRooms(String keyword, {int page = 1, int pageSize = 30}) async {
     // Live-stream search answers anonymous visitors with "服务器繁忙", so the
     // web search page never lists rooms (upstream #881). The streamer search
-    // stays public and reports whether each streamer is live.
+    // stays public and reports whether each streamer is live. When the viewer
+    // has logged in, their own cookie rides along: the same endpoint answers
+    // logged-in requests without the anonymous rate limiting.
+    final configuredCookie = SettingsService.to.cookieManager.kuaishouCookie.v.trim();
     final result = await HttpClient.instance.getJson(
       'https://live.kuaishou.com/live_api/search/author',
       queryParameters: {'keyword': keyword, 'page': page, 'lssid': ''},
-      header: {...headers, 'Referer': 'https://live.kuaishou.com/search?keyword=${Uri.encodeQueryComponent(keyword)}'},
+      header: searchHeaders(keyword, configuredCookie),
     );
     return parseAuthorSearch(result).take(pageSize).toList(growable: false);
+  }
+
+  /// Headers for the author search; the viewer's own login cookie is only
+  /// attached when one is actually stored.
+  @visibleForTesting
+  Map<String, dynamic> searchHeaders(String keyword, String configuredCookie) {
+    final cookie = configuredCookie.trim();
+    return {
+      ...headers,
+      'Referer': 'https://live.kuaishou.com/search?keyword=${Uri.encodeQueryComponent(keyword)}',
+      if (cookie.isNotEmpty) 'Cookie': cookie,
+    };
   }
 
   @visibleForTesting

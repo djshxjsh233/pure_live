@@ -96,12 +96,17 @@ class RoutePath {
 
   static const kKuaishouCookie = "/kuaishou_cookie";
 
+  /// Official web login (WebView) per site; the manual cookie pages above
+  /// stay registered as the paste fallback.
+  static const kDouyinWebLogin = "/douyin_web_login";
 
+  static const kKuaishouWebLogin = "/kuaishou_web_login";
 
+  static const kDouyuWebLogin = "/douyu_web_login";
 
+  static const kHuyaWebLogin = "/huya_web_login";
 
   static const kWebSearch = "/web_search";
 
   static const kSettingsTags = '/settingTags';
-
 }

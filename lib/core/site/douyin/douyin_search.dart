@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/core/common/core_log.dart';
 import 'package:pure_live/core/common/http_client.dart';
@@ -23,11 +21,24 @@ class DouyinSearch {
   static Future<String>? _cookieRequest;
   static String _configuredCookieSnapshot = '';
 
-  static Future<String> _getCookie() async {
-    if (_cookie.isNotEmpty) {
-      return _cookie;
-    }
+  /// Test seam: drops the cached cookie so the next lookup re-reads settings.
+  @visibleForTesting
+  static void resetCookieCacheForTesting() {
+    _cookie = '';
+    _cookieRequest = null;
+    _configuredCookieSnapshot = '';
+  }
 
+  /// Test seam: the headers a search request would carry right now.
+  @visibleForTesting
+  static Future<Map<String, dynamic>> headersForTesting(String keyword) => _getHeaders(keyword);
+
+  static Future<String> _getCookie() async {
+    // The configured account cookie is re-read on every search: logging in
+    // (web login or paste) while the process stays alive must take effect
+    // immediately. The previous early return kept serving the anonymous
+    // ttwid fetched before login, so search stayed "please log in" (2483)
+    // until the app restarted.
     final configuredCookie = SettingsService.to.cookieManager.douyinCookie.v.trim();
 
     if (configuredCookie.isNotEmpty) {
@@ -36,11 +47,15 @@ class DouyinSearch {
       return _cookie;
     }
 
-    // A user may clear or replace the account cookie while the process stays
-    // alive. Do not keep searching with the old authenticated session.
+    // A user may clear the account cookie while the process stays alive. Do
+    // not keep searching with the old authenticated session.
     if (_configuredCookieSnapshot.isNotEmpty) {
       _configuredCookieSnapshot = '';
       _cookie = '';
+    }
+
+    if (_cookie.isNotEmpty) {
+      return _cookie;
     }
 
     try {
@@ -658,10 +673,7 @@ class DouyinSearch {
       final envelope = _asMap(item);
       if (envelope == null) continue;
       final raw = _parseRawLiveData(envelope);
-      final room = _normalizeSearchItem(
-        raw,
-        fallback: {'nickname': envelope['nickname'], 'title': envelope['title']},
-      );
+      final room = _normalizeSearchItem(raw, fallback: {'nickname': envelope['nickname'], 'title': envelope['title']});
       if (room == null || room.roomId == null || !seen.add(room.roomId!)) continue;
       rooms.add(room);
     }

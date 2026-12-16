@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8114" evidence/version-overlay.txt
+            grep -q "versionCode=8115" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -306,6 +306,41 @@ jobs:
             adb shell input swipe 540 1800 540 600 400
             sleep 2
             adb exec-out screencap -p > evidence/14-settings-bottom.png
+            tap_text() {
+              adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+              adb pull /sdcard/ui.xml evidence/ui.xml > /dev/null 2>&1
+              python3 -c "import re,sys; t=open('evidence/ui.xml',encoding='utf-8',errors='ignore').read(); m=re.search(r'text=\"' + re.escape(sys.argv[1]) + r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"', t); print((int(m.group(1))+int(m.group(3)))//2, (int(m.group(2))+int(m.group(4)))//2) if m else sys.exit(1)" "$1" > evidence/tap.txt && adb shell input tap $(cat evidence/tap.txt)
+            }
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input tap 70 210
+            sleep 2
+            adb shell input tap 220 300
+            sleep 5
+            for i in 1 2 3 4 5 6; do tap_text "三方认证" && break; adb shell input swipe 540 1800 540 700 400; sleep 2; done
+            sleep 5
+            adb exec-out screencap -p > evidence/15-account-page.png
+            tap_text "虎牙" || true
+            sleep 15
+            adb exec-out screencap -p > evidence/16-login-huya.png
+            adb shell input keyevent 4
+            sleep 3
+            tap_text "抖音" || true
+            sleep 15
+            adb exec-out screencap -p > evidence/17-login-douyin.png
+            adb shell input keyevent 4
+            sleep 3
+            tap_text "快手" || true
+            sleep 15
+            adb exec-out screencap -p > evidence/18-login-kuaishou.png
+            adb shell input keyevent 4
+            sleep 3
+            tap_text "斗鱼" || true
+            sleep 15
+            adb exec-out screencap -p > evidence/19-login-douyu.png
+            adb shell input keyevent 4
+            sleep 3
+            adb exec-out screencap -p > evidence/20-account-page-after.png
             adb shell pidof com.mystyle.purelive > evidence/pid.txt || echo "PROCESS DEAD" > evidence/pid.txt
             adb logcat -d > evidence/logcat.txt
             grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
@@ -335,5 +370,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="修复抖音主播名/标题搜索无结果：抖音搜索接口匿名返回需登录，改为扫描热门在播房间按主播名/标题本地匹配，精确匹配优先于模糊匹配。固定签名不变，可直接覆盖安装保留数据。"
+          NOTES="新增抖音、快手、斗鱼、虎牙官方网页登录：账号页点按未登录站点，在官方页面扫码/短信登录后自动保存 Cookie（手动粘贴保留为兜底）；斗鱼同时保存 LTP0 续期凭据。修复登录后抖音搜索仍用匿名身份的问题，搜索请求即时带上已保存 Cookie；快手搜索登录后同样带 Cookie。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber

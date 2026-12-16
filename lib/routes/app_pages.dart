@@ -47,7 +47,8 @@ import 'package:pure_live/modules/multiview/bindings/multiview_binding.dart';
 import 'package:pure_live/modules/account/douyin/douyin_cookie_binding.dart';
 import 'package:pure_live/modules/account/kuaishou/kuaishou_cookie_page.dart';
 import 'package:pure_live/modules/account/kuaishou/kuaishou_cookie_binding.dart';
-
+import 'package:pure_live/modules/account/site_web_login/site_web_login_binding.dart';
+import 'package:pure_live/modules/account/site_web_login/site_web_login_page.dart';
 
 class AppPages {
   AppPages._();
@@ -112,7 +113,6 @@ class AppPages {
       bindings: [HotAreasBinding()],
     ),
 
-
     GetPage(name: RoutePath.kToolbox, page: _smoothPage(() => const ToolBoxPage()), bindings: [ToolBoxBinding()]),
 
     GetPage(
@@ -153,13 +153,31 @@ class AppPages {
       bindings: [KuaishouCookieBinding()],
     ),
 
+    //四站官方网页登录（手动粘贴 Cookie 页保留为兜底）
+    GetPage(
+      name: RoutePath.kDouyinWebLogin,
+      page: _smoothPage(() => const SiteWebLoginPage()),
+      bindings: [SiteWebLoginBinding('douyin')],
+    ),
+    GetPage(
+      name: RoutePath.kKuaishouWebLogin,
+      page: _smoothPage(() => const SiteWebLoginPage()),
+      bindings: [SiteWebLoginBinding('kuaishou')],
+    ),
+    GetPage(
+      name: RoutePath.kDouyuWebLogin,
+      page: _smoothPage(() => const SiteWebLoginPage()),
+      bindings: [SiteWebLoginBinding('douyu')],
+    ),
+    GetPage(
+      name: RoutePath.kHuyaWebLogin,
+      page: _smoothPage(() => const SiteWebLoginPage()),
+      bindings: [SiteWebLoginBinding('huya')],
+    ),
+
     GetPage(name: RoutePath.kWebDavPage, page: _smoothPage(WebDavPage.new), bindings: [WebDavBinding()]),
 
-    GetPage(
-      name: RoutePath.kGistBackup,
-      page: _smoothPage(GistBackupPage.new),
-      bindings: [GistBackupBinding()],
-    ),
+    GetPage(name: RoutePath.kGistBackup, page: _smoothPage(GistBackupPage.new), bindings: [GistBackupBinding()]),
 
     GetPage(name: RoutePath.kWebSearch, page: _smoothPage(() => const WebSearchPage()), bindings: [WebSearchBinding()]),
 
