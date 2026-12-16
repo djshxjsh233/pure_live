@@ -50,4 +50,36 @@ void main() {
     expect(rooms, hasLength(1));
     expect(rooms.single.roomId, 'stable-web-rid');
   });
+
+  test('live-scan fallback ranks exact nickname above fuzzy title matches', () {
+    LiveRoom room(String id, String nick, String title) =>
+        LiveRoom(roomId: id, nick: nick, title: title, platform: 'douyin', status: true);
+    final ranked = DouyinSearch.rankLiveScanMatches([
+      room('1', '别人', '金木的直播间'),
+      room('2', '金木大魔王', '恐怖游戏'),
+      room('3', '金木', '王者荣耀'),
+      room('4', '无关主播', '无关标题'),
+    ], '金木');
+    expect(ranked.map((r) => r.roomId).toList(), ['3', '2', '1']);
+  });
+
+  test('live-scan fallback parses hot-feed envelopes into live rooms', () {
+    final rooms = DouyinSearch.parseFeedRoomsForTesting({
+      'data': [
+        {
+          'web_rid': 'abc123',
+          'data': {
+            'id_str': 'internal-1',
+            'status': 2,
+            'title': '正在直播的标题',
+            'owner': {'nickname': '在播主播', 'web_rid': 'abc123'},
+          },
+        },
+      ],
+    });
+    expect(rooms, hasLength(1));
+    expect(rooms.single.nick, '在播主播');
+    expect(rooms.single.roomId, 'abc123');
+    expect(rooms.single.liveStatus, LiveStatus.live);
+  });
 }
