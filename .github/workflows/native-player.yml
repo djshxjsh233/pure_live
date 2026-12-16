@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8116" evidence/version-overlay.txt
+            grep -q "versionCode=8117" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -193,9 +193,35 @@ jobs:
             grep -cE "douyin fetch via html[[:space:]]*$" evidence/logcat-douyin.txt | tee evidence/douyin-fetch-html-count.txt || true
             grep -cE "douyin fetch via api[[:space:]]*$" evidence/logcat-douyin.txt | tee evidence/douyin-fetch-api-count.txt || true
             grep "douyin fetch via" evidence/logcat-douyin.txt | head -20 || true
+            grep "douyin fetch attempt" evidence/logcat-douyin.txt > evidence/douyin-fetch-attempt-log.txt || true
+            cat evidence/douyin-fetch-attempt-log.txt || true
             python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/05-douyin-room-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print(f'douyin rooms screenshot pairs differing: {diff}/{len(pairs)}'); open('evidence/douyin-frame-diff.txt','w').write(str(diff))"
             test "$(cat evidence/douyin-fetch-html-count.txt)" -ge 1
             test "$(cat evidence/douyin-frame-diff.txt)" -ge 3
+            # Constructed double-failure: go offline, open a Douyin room,
+            # expect classified error + retry button instead of black screen,
+            # then restore network and tap retry to re-fetch.
+            adb shell svc wifi disable || true
+            adb shell svc data disable || true
+            sleep 3
+            adb shell input tap 270 650
+            sleep 50
+            adb exec-out screencap -p > evidence/05b-douyin-offline-error.png
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml evidence/ui-offline.xml || true
+            grep -o 'text="[^"]*"' evidence/ui-offline.xml | head -30 > evidence/ui-offline-texts.txt || true
+            cat evidence/ui-offline-texts.txt || true
+            adb shell svc wifi enable || true
+            adb shell svc data enable || true
+            sleep 10
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "重试" "Retry" || adb shell input tap 540 560
+            sleep 30
+            adb exec-out screencap -p > evidence/05c-douyin-after-manual-retry.png
+            adb logcat -d > evidence/logcat-douyin-retry.txt
+            grep "douyin fetch" evidence/logcat-douyin-retry.txt | tail -30 > evidence/douyin-fetch-retry-log.txt || true
+            cat evidence/douyin-fetch-retry-log.txt || true
+            adb shell input keyevent 4
+            sleep 4
             adb shell input swipe 900 200 250 200 300
             sleep 2
             adb shell input tap 775 200
@@ -379,5 +405,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="抖音取流顺序调整：进入直播间先走网页 HTML 方式取流，失败才兜底原 API，并记录实际取流路径日志。固定签名不变，可直接覆盖安装保留数据。"
+          NOTES="抖音取流黑屏优化：网页 HTML 优先、原 API 兜底，双失败后自动退避重试整轮（刷新匿名 ttwid），直播中无可播放流也算失败继续兜底；最终失败按超时/网络/风控/未开播分类中文提示，黑屏页显示原因并可点重试重新取流；每轮尝试路径与失败原因写入日志。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber
