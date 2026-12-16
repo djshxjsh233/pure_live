@@ -509,13 +509,44 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
   /// - [webRid] 直播间RID
   /// - 返回直播间信息
   Future<LiveRoom> getRoomDetailByWebRid(String webRid) async {
+    // Web-page (HTML) fetch first; the signed web API is only the fallback
+    // when the page payload cannot be parsed. Both paths return the same
+    // LiveRoom shape (stream_url envelope for qualities/lines, danmaku args
+    // carrying the cookie from getRequestHeaders), so swapping the order
+    // does not change downstream playback or danmaku handling.
+    return resolveRoomDetailHtmlFirst(
+      html: () => _getRoomDetailByWebRidHtml(webRid),
+      api: () => _getRoomDetailByWebRidApi(webRid),
+    );
+  }
+
+  /// HTML-first resolution with API fallback, split out so the order and
+  /// the fallback are unit-testable without network access. The log marker
+  /// records which path actually produced the room; debugPrint keeps it in
+  /// logcat even when the persistent in-app log is disabled.
+  @visibleForTesting
+  static Future<LiveRoom> resolveRoomDetailHtmlFirst({
+    required Future<LiveRoom> Function() html,
+    required Future<LiveRoom> Function() api,
+    void Function(String message)? log,
+  }) async {
+    void emit(String message) {
+      CoreLog.d(message);
+      debugPrint(message);
+      log?.call(message);
+    }
+
     try {
-      var result = await _getRoomDetailByWebRidApi(webRid);
+      final result = await html();
+      emit('douyin fetch via html');
       return result;
     } catch (e) {
       CoreLog.error(e);
+      emit('douyin fetch via html failed, falling back to api: $e');
     }
-    return await _getRoomDetailByWebRidHtml(webRid);
+    final result = await api();
+    emit('douyin fetch via api');
+    return result;
   }
 
   /// 通过WebRid访问直播间API，从API中获取直播间信息
