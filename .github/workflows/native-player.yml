@@ -256,25 +256,10 @@ jobs:
             adb shell input keyevent 66
             sleep 18
             adb exec-out screencap -p > evidence/12f-search-title-dota2.png
-            python3 - <<'PYEOF' > evidence/douyin-live-keyword.txt
-            import json, re, urllib.request
-            UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
-            kw=''
-            for _ in range(8):
-                req=urllib.request.Request('https://live.douyin.com/webcast/feed/?aid=6383&app_name=douyin_web&need_map=1&is_draw=1&inner_from_drawer=0&enter_source=web_homepage_hot_web_live_card&source_key=web_homepage_hot_web_live_card',headers={'User-Agent':UA})
-                try: data=json.loads(urllib.request.urlopen(req,timeout=20).read())
-                except Exception: continue
-                for item in data.get('data') or []:
-                    room=item.get('data') or {}
-                    if isinstance(room,str):
-                        try: room=json.loads(room)
-                        except Exception: room={}
-                    nick=(room.get('owner') or {}).get('nickname','')
-                    m=re.search(r'[A-Za-z0-9]{3,}',nick)
-                    if m: kw=m.group(0); print(kw); print('nick='+nick); raise SystemExit
-            print('live')
-            PYEOF
-            cat evidence/douyin-live-keyword.txt
+            for i in 1 2 3 4 5 6 7 8; do curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" "https://live.douyin.com/webcast/feed/?aid=6383&app_name=douyin_web&need_map=1&is_draw=1&inner_from_drawer=0&enter_source=web_homepage_hot_web_live_card&source_key=web_homepage_hot_web_live_card" >> evidence/douyin-feed.json; done
+            grep -o '"nickname":"[^"]*"' evidence/douyin-feed.json | head -20 > evidence/douyin-live-nicks.txt || true
+            cat evidence/douyin-live-nicks.txt
+            grep -o '"nickname":"[^"]*"' evidence/douyin-feed.json | grep -o '[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]*' | head -1 > evidence/douyin-live-keyword.txt || echo live > evidence/douyin-live-keyword.txt
             DOUYIN_KW=$(head -1 evidence/douyin-live-keyword.txt)
             adb shell input tap 800 365
             sleep 2
