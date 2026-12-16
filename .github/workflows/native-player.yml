@@ -281,7 +281,7 @@ jobs:
             sleep 3
             adb shell input tap 800 365
             sleep 2
-            adb shell input tap 760 535
+            adb shell input tap 855 510
             sleep 1
             adb shell input tap 540 210
             sleep 1
