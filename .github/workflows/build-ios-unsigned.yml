@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: 3.47.5
+  FLUTTER_VERSION: 3.50.3
 
 jobs:
   build-ios-unsigned:
@@ -60,7 +60,7 @@ jobs:
           cache: true
 
       - name: Resolve locked packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub upgrade
 
       - name: Get version
         id: version

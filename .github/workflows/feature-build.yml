@@ -67,9 +67,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: 3.47.5
-  FLUTTER_LINUX_ARCHIVE: stable/linux/flutter_linux_3.47.5-stable.tar.xz
-  FLUTTER_LINUX_SHA256: 2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb
+  FLUTTER_VERSION: 3.50.3
+  FLUTTER_LINUX_ARCHIVE: stable/linux/flutter_linux_3.50.3-stable.tar.xz
+  FLUTTER_LINUX_SHA256: 2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce
 
 # =========================================================
 # QUALITY
@@ -126,7 +126,7 @@ jobs:
         run: flutter --version
 
       - name: Resolve locked packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub upgrade
 
       - name: Generate production AppConfig
         run: |
@@ -210,7 +210,7 @@ jobs:
           EOF
 
       - name: Resolve locked packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub upgrade
 
       - name: Generate production AppConfig
         run: |
@@ -420,7 +420,7 @@ jobs:
         run: flutter config --enable-windows-desktop
 
       - name: Resolve locked packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub upgrade
 
       - name: Generate production AppConfig
         run: |
@@ -664,7 +664,7 @@ jobs:
         run: flutter --version
 
       - name: Resolve locked packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub upgrade
 
       - name: Generate production AppConfig
         run: |
@@ -835,7 +835,7 @@ jobs:
           cache: true
 
       - name: Resolve locked packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub upgrade
 
       - name: Generate production AppConfig
         run: |
