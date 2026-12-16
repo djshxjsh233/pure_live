@@ -477,7 +477,7 @@
   "scanner_sync_hint": "扫描电视端显示的服务器二维码",
   "scanner_toggle_torch": "切换手电筒",
   "scroll_to_bottom": "回到底部",
-  "search_input_hint": "输入直播关键字",
+  "search_input_hint": "输入房间号、主播名、标题或直播间链接",
   "search_live": "搜索直播",
   "segment_duration": "视频切片时长",
   "select_line": "选择线路",
@@ -1533,5 +1533,12 @@
   "notice_collapse": "收起",
   "display_settings": "界面与显示",
   "windows_settings": "Windows 设置",
-  "windows_settings_desc": "开机自启、窗口大小与弹窗提示"
+  "windows_settings_desc": "开机自启、窗口大小与弹窗提示",
+  "search_mode_smart": "智能",
+  "search_mode_room_id": "房间号",
+  "search_mode_streamer": "主播名",
+  "search_mode_title": "标题",
+  "search_hint_room_id": "输入房间号或粘贴直播间链接",
+  "search_hint_streamer": "输入主播名字搜索",
+  "search_hint_title": "输入直播间标题搜索"
 }

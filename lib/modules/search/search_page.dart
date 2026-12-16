@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:pure_live/common/index.dart';
+import 'package:pure_live/modules/search/search_query.dart';
 import 'package:pure_live/modules/search/search_ranking.dart';
 import 'package:pure_live/modules/search/search_controller.dart' as pure_live;
 import 'package:pure_live/modules/search/search_platform_strip.dart';
@@ -19,32 +20,39 @@ class SearchPage extends GetView<pure_live.SearchController> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: TextField(
-          controller: controller.searchController,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: i18n("search_input_hint"),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12.0),
-            prefixIcon: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () {
-                final navigator = Navigator.of(context);
-                if (navigator.canPop()) {
-                  navigator.pop();
-                }
+        title: Obx(
+          () => TextField(
+            controller: controller.searchController,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: switch (controller.searchMode.v) {
+                LiveSearchMode.roomId => i18n('search_hint_room_id'),
+                LiveSearchMode.streamer => i18n('search_hint_streamer'),
+                LiveSearchMode.title => i18n('search_hint_title'),
+                LiveSearchMode.smart => i18n('search_input_hint'),
               },
-              icon: const Icon(Icons.arrow_back),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12.0),
+              prefixIcon: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () {
+                  final navigator = Navigator.of(context);
+                  if (navigator.canPop()) {
+                    navigator.pop();
+                  }
+                },
+                icon: const Icon(Icons.arrow_back),
+              ),
+              suffixIcon: IconButton(
+                tooltip: i18n('search_live'),
+                onPressed: controller.doSearch,
+                icon: const Icon(Icons.search),
+              ),
             ),
-            suffixIcon: IconButton(
-              tooltip: i18n('search_live'),
-              onPressed: controller.doSearch,
-              icon: const Icon(Icons.search),
-            ),
+            onSubmitted: (e) {
+              controller.doSearch();
+            },
           ),
-          onSubmitted: (e) {
-            controller.doSearch();
-          },
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(searchPlatformStripHeight),
@@ -251,6 +259,20 @@ class _SearchOptions extends StatelessWidget {
                 clipBehavior: Clip.hardEdge,
                 child: Row(
                   children: [
+                    for (final mode in LiveSearchMode.values) ...[
+                      ChoiceChip(
+                        key: ValueKey('search-mode-${mode.name}'),
+                        label: Text(switch (mode) {
+                          LiveSearchMode.smart => i18n('search_mode_smart'),
+                          LiveSearchMode.roomId => i18n('search_mode_room_id'),
+                          LiveSearchMode.streamer => i18n('search_mode_streamer'),
+                          LiveSearchMode.title => i18n('search_mode_title'),
+                        }),
+                        selected: controller.searchMode.v == mode,
+                        onSelected: (_) => controller.setSearchMode(mode),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     FilterChip(
                       avatar: const Icon(Icons.offline_bolt_rounded, size: 17),
                       label: Text(i18n('search_include_offline')),

@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8109" evidence/version-overlay.txt
+            grep -q "versionCode=8110" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -224,6 +224,40 @@ jobs:
             adb shell input tap 135 2215
             sleep 5
             adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
+            adb shell input tap 985 210
+            sleep 4
+            adb exec-out screencap -p > evidence/12b-search-page.png
+            adb shell input tap 540 210
+            sleep 1
+            adb shell input text 9999
+            adb shell input keyevent 66
+            sleep 18
+            adb exec-out screencap -p > evidence/12c-search-roomid-9999.png
+            adb shell input tap 270 900
+            sleep 20
+            adb exec-out screencap -p > evidence/12d-search-roomid-play.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input tap 540 210
+            sleep 1
+            adb shell input keycombination 113 29
+            adb shell input keyevent 67
+            adb shell input text yyfyyf
+            adb shell input keyevent 66
+            sleep 18
+            adb exec-out screencap -p > evidence/12e-search-streamer-yyfyyf.png
+            adb shell input tap 540 210
+            sleep 1
+            adb shell input keycombination 113 29
+            adb shell input keyevent 67
+            adb shell input text DOTA2
+            adb shell input keyevent 66
+            sleep 18
+            adb exec-out screencap -p > evidence/12f-search-title-dota2.png
+            adb shell input keyevent 4
+            sleep 2
+            adb shell input keyevent 4
+            sleep 3
             adb shell input tap 70 210
             sleep 2
             adb shell input tap 220 300
@@ -263,5 +297,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="移除录播标签、本地互动体验、界面刷新率设置与通用分类：关注页只保留已开播/未开播，界面刷新率跟随系统。固定签名不变，可直接覆盖安装保留数据。"
+          NOTES="搜索加强：智能/房间号/主播名/标题四种模式，房间号与直播间链接直达精确查找，关键词按主播名和标题相关性排序，可按站点筛选。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber

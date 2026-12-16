@@ -476,7 +476,7 @@
   "scanner_sync_hint": "Scan the server QR code shown on your TV",
   "scanner_toggle_torch": "Toggle flashlight",
   "scroll_to_bottom": "Scroll to bottom",
-  "search_input_hint": "Input live room keyword",
+  "search_input_hint": "Room number, streamer, title or room link",
   "search_live": "Search Live",
   "segment_duration": "Video Segment Duration",
   "select_line": "Select line",
@@ -1533,5 +1533,12 @@
   "notice_collapse": "Show less",
   "display_settings": "Display",
   "windows_settings": "Windows settings",
-  "windows_settings_desc": "Startup, window size and prompts"
+  "windows_settings_desc": "Startup, window size and prompts",
+  "search_mode_smart": "Smart",
+  "search_mode_room_id": "Room ID",
+  "search_mode_streamer": "Streamer",
+  "search_mode_title": "Title",
+  "search_hint_room_id": "Enter room number or paste room link",
+  "search_hint_streamer": "Search by streamer name",
+  "search_hint_title": "Search by room title"
 }

@@ -7,6 +7,7 @@ import 'package:pure_live/core/interface/live_search.dart';
 
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/modules/search/search_capability.dart';
+import 'package:pure_live/modules/search/search_query.dart';
 import 'package:pure_live/modules/search/search_ranking.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -53,6 +54,8 @@ class SearchController extends GetxController {
   final errorMessage = ''.obs;
   final includeOffline = true.obs;
   final sortMode = LiveSearchSortMode.smart.obs;
+  final searchMode = LiveSearchMode.smart.obs;
+  bool _exactOnly = false;
   final ScrollController scrollController = createPureLiveScrollController();
   bool _isWebView2Available = true;
   bool _webView2DialogOpen = false;
@@ -89,6 +92,12 @@ class SearchController extends GetxController {
     hasMore.v = false;
     searched.v = false;
     errorMessage.v = '';
+  }
+
+  void setSearchMode(LiveSearchMode mode) {
+    if (!_active || mode == searchMode.v) return;
+    searchMode.v = mode;
+    if (searched.v && searchController.text.trim().isNotEmpty) doSearch();
   }
 
   void _handleSearchScroll() {
@@ -177,6 +186,7 @@ class SearchController extends GetxController {
     final generation = _searchGeneration;
     _searchCancel = CancelToken();
     _activeKeyword = keyword;
+    _exactOnly = searchMode.v == LiveSearchMode.roomId || LiveSearchQuery.isRoomLink(keyword);
     _currentPage = 0;
     loading.v = true;
     loadingMore.v = false;
@@ -206,6 +216,10 @@ class SearchController extends GetxController {
     required bool append,
   }) async {
     final selectedSites = index.v == 0 ? sites : (index.v <= sites.length ? [sites[index.v - 1]] : <Site>[]);
+    if (_exactOnly && !append) {
+      await _exactRoomSearch(selectedSites, keyword, generation);
+      return;
+    }
     if (!append) {
       for (final site in selectedSites) {
         final capability = LiveSearchCapabilities.forPlatform(site.id);
@@ -218,6 +232,10 @@ class SearchController extends GetxController {
       return capability.supportsNativeSearch && (!append || (_hasMoreByPlatform[site.id] ?? true));
     }).toList();
 
+    if (!append && searchMode.v == LiveSearchMode.smart && LiveSearchQuery.looksLikeRoomId(keyword)) {
+      await _exactRoomSearch(selectedSites, keyword, generation, merge: true);
+      if (!_isCurrent(generation)) return;
+    }
     if (searchableSites.isEmpty) {
       if (!_isCurrent(generation)) return;
       if (selectedSites.length == 1 &&
@@ -281,6 +299,56 @@ class SearchController extends GetxController {
     loading.v = false;
     loadingMore.v = false;
     pendingSiteCount.v = 0;
+  }
+
+  /// Exact room-number / room-link lookup via each site's room detail API.
+  /// With [merge] the exact rooms are pinned into the keyword results;
+  /// otherwise they are the whole result set.
+  Future<void> _exactRoomSearch(List<Site> selectedSites, String keyword, int generation, {bool merge = false}) async {
+    final reference = LiveSearchQuery.parseRoomLink(keyword);
+    final roomId = reference?.roomId ?? keyword.trim();
+    final targets = reference != null
+        ? selectedSites.where((site) => site.id == reference.platform).toList()
+        : selectedSites;
+    final effectiveTargets = targets.isEmpty ? selectedSites : targets;
+    if (!merge) pendingSiteCount.v = effectiveTargets.length;
+    var completed = 0;
+    final failures = <String>[];
+    await Future.wait(
+      effectiveTargets.map((site) async {
+        try {
+          final room = await site.liveSite.getRoomDetail(roomId: roomId, platform: site.id).timeout(requestTimeout);
+          if (!_isCurrent(generation)) return;
+          final valid =
+              (room.roomId ?? '').trim().isNotEmpty &&
+              ((room.nick ?? '').trim().isNotEmpty || (room.title ?? '').trim().isNotEmpty);
+          if (valid) {
+            if (room.platform == null || room.platform == 'UNKNOWN') room.platform = site.id;
+            _rawResults[_roomKey(room)] = room;
+          }
+        } catch (error) {
+          failures.add(site.name);
+          debugPrint('Exact room lookup failed for ${site.id}/$roomId: $error');
+        } finally {
+          completed++;
+          if (!merge && _isCurrent(generation)) {
+            pendingSiteCount.v = effectiveTargets.length - completed;
+            _applyFiltersAndSort();
+            if (results.isNotEmpty || completed == effectiveTargets.length) loading.v = false;
+          }
+        }
+      }),
+    );
+    if (!_isCurrent(generation) || merge) return;
+    _currentPage = 1;
+    hasMore.v = false;
+    loading.v = false;
+    loadingMore.v = false;
+    pendingSiteCount.v = 0;
+    if (results.isEmpty && failures.isNotEmpty) {
+      errorMessage.v = i18n('search_partial_failure', args: {'sites': failures.join('、')});
+    }
+    _applyFiltersAndSort();
   }
 
   Stream<_SiteSearchBatch> _searchSitesBounded(
@@ -386,15 +454,33 @@ class SearchController extends GetxController {
   void _applyFiltersAndSort() {
     if (!_active) return;
     final platformOrder = sites.map((site) => site.id).toList();
-    results.assignAll(
-      LiveSearchRanking.apply(
-        rooms: _rawResults.values,
-        mode: sortMode.v,
-        includeOffline: includeOffline.v,
-        platformOrder: platformOrder,
-        audienceCompare: _compareAudience,
-      ),
+    var ranked = LiveSearchRanking.apply(
+      rooms: _rawResults.values,
+      mode: sortMode.v,
+      includeOffline: includeOffline.v,
+      platformOrder: platformOrder,
+      audienceCompare: _compareAudience,
     );
+    if (_activeKeyword.isNotEmpty &&
+        (searchMode.v == LiveSearchMode.streamer || searchMode.v == LiveSearchMode.title)) {
+      final matched = ranked.where((room) => LiveSearchQuery.matchesMode(room, _activeKeyword, searchMode.v)).toList();
+      if (matched.isNotEmpty) ranked = matched;
+    }
+    if (_activeKeyword.isNotEmpty && searchMode.v != LiveSearchMode.roomId) {
+      final keyword = _activeKeyword;
+      final mode = searchMode.v;
+      final indexed = ranked.indexed.toList();
+      indexed.sort((a, b) {
+        final byRelevance = LiveSearchQuery.relevance(
+          b.$2,
+          keyword,
+          mode,
+        ).compareTo(LiveSearchQuery.relevance(a.$2, keyword, mode));
+        return byRelevance != 0 ? byRelevance : a.$1.compareTo(b.$1);
+      });
+      ranked = indexed.map((entry) => entry.$2).toList();
+    }
+    results.assignAll(ranked);
   }
 
   void setIncludeOffline(bool value) {
