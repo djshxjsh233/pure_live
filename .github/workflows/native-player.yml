@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8111" evidence/version-overlay.txt
+            grep -q "versionCode=8112" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -256,6 +256,43 @@ jobs:
             adb shell input keyevent 66
             sleep 18
             adb exec-out screencap -p > evidence/12f-search-title-dota2.png
+            python3 - <<'PYEOF' > evidence/douyin-live-keyword.txt
+            import json, re, urllib.request
+            UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
+            kw=''
+            for _ in range(8):
+                req=urllib.request.Request('https://live.douyin.com/webcast/feed/?aid=6383&app_name=douyin_web&need_map=1&is_draw=1&inner_from_drawer=0&enter_source=web_homepage_hot_web_live_card&source_key=web_homepage_hot_web_live_card',headers={'User-Agent':UA})
+                try: data=json.loads(urllib.request.urlopen(req,timeout=20).read())
+                except Exception: continue
+                for item in data.get('data') or []:
+                    room=item.get('data') or {}
+                    if isinstance(room,str):
+                        try: room=json.loads(room)
+                        except Exception: room={}
+                    nick=(room.get('owner') or {}).get('nickname','')
+                    m=re.search(r'[A-Za-z0-9]{3,}',nick)
+                    if m: kw=m.group(0); print(kw); print('nick='+nick); raise SystemExit
+            print('live')
+            PYEOF
+            cat evidence/douyin-live-keyword.txt
+            DOUYIN_KW=$(head -1 evidence/douyin-live-keyword.txt)
+            adb shell input tap 800 365
+            sleep 2
+            adb shell input tap 560 535
+            sleep 1
+            adb shell input tap 540 210
+            sleep 1
+            adb shell input keycombination 113 29
+            adb shell input keyevent 67
+            adb shell input text "$DOUYIN_KW"
+            adb shell input keyevent 66
+            sleep 25
+            adb exec-out screencap -p > evidence/12g-search-douyin-live-nick.png
+            adb shell input tap 270 900
+            sleep 20
+            adb exec-out screencap -p > evidence/12h-search-douyin-play.png
+            adb shell input keyevent 4
+            sleep 3
             adb shell input keyevent 4
             sleep 2
             adb shell input keyevent 4
@@ -299,5 +336,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="搜索加强：智能/房间号/主播名/标题四种模式，房间号与直播间链接直达精确查找，关键词按主播名和标题相关性排序，可按站点筛选。固定签名不变，可直接覆盖安装保留数据。"
+          NOTES="修复抖音主播名/标题搜索无结果：抖音搜索接口匿名返回需登录，改为扫描热门在播房间按主播名/标题本地匹配，精确匹配优先于模糊匹配。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber
