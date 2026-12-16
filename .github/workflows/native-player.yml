@@ -182,24 +182,16 @@ jobs:
             # or black picture shows up as identical md5s, and record how
             # long each room stayed playing.
             : > evidence/douyin-rooms.txt
-            for spec in "270 650" "810 650" "270 1150" "810 1150" "270 1650"; do
-              set -- $spec
-              start=$(date +%s)
-              adb shell input tap $1 $2
-              sleep 20
-              adb exec-out screencap -p > "evidence/05-douyin-room-$1-$2-a.png"
-              sleep 8
-              adb exec-out screencap -p > "evidence/05-douyin-room-$1-$2-b.png"
-              end=$(date +%s)
-              echo "room tap=$1,$2 played_seconds=$((end-start))" >> evidence/douyin-rooms.txt
-              adb shell input keyevent 4
-              sleep 4
-            done
+            start=$(date +%s); adb shell input tap 270 650; sleep 20; adb exec-out screencap -p > evidence/05-douyin-room-270-650-a.png; sleep 8; adb exec-out screencap -p > evidence/05-douyin-room-270-650-b.png; end=$(date +%s); echo "room tap=270,650 played_seconds=$((end-start))" >> evidence/douyin-rooms.txt; adb shell input keyevent 4; sleep 4
+            start=$(date +%s); adb shell input tap 810 650; sleep 20; adb exec-out screencap -p > evidence/05-douyin-room-810-650-a.png; sleep 8; adb exec-out screencap -p > evidence/05-douyin-room-810-650-b.png; end=$(date +%s); echo "room tap=810,650 played_seconds=$((end-start))" >> evidence/douyin-rooms.txt; adb shell input keyevent 4; sleep 4
+            start=$(date +%s); adb shell input tap 270 1150; sleep 20; adb exec-out screencap -p > evidence/05-douyin-room-270-1150-a.png; sleep 8; adb exec-out screencap -p > evidence/05-douyin-room-270-1150-b.png; end=$(date +%s); echo "room tap=270,1150 played_seconds=$((end-start))" >> evidence/douyin-rooms.txt; adb shell input keyevent 4; sleep 4
+            start=$(date +%s); adb shell input tap 810 1150; sleep 20; adb exec-out screencap -p > evidence/05-douyin-room-810-1150-a.png; sleep 8; adb exec-out screencap -p > evidence/05-douyin-room-810-1150-b.png; end=$(date +%s); echo "room tap=810,1150 played_seconds=$((end-start))" >> evidence/douyin-rooms.txt; adb shell input keyevent 4; sleep 4
+            start=$(date +%s); adb shell input tap 270 1650; sleep 20; adb exec-out screencap -p > evidence/05-douyin-room-270-1650-a.png; sleep 8; adb exec-out screencap -p > evidence/05-douyin-room-270-1650-b.png; end=$(date +%s); echo "room tap=270,1650 played_seconds=$((end-start))" >> evidence/douyin-rooms.txt; adb shell input keyevent 4; sleep 4
             cat evidence/douyin-rooms.txt
             md5sum evidence/05-douyin-room-*.png | tee evidence/douyin-room-md5.txt
             adb logcat -d > evidence/logcat-douyin.txt
-            grep -c "douyin fetch via html" evidence/logcat-douyin.txt | tee evidence/douyin-fetch-html-count.txt || true
-            grep -c "douyin fetch via api" evidence/logcat-douyin.txt | tee evidence/douyin-fetch-api-count.txt || true
+            grep -cE "douyin fetch via html[[:space:]]*$" evidence/logcat-douyin.txt | tee evidence/douyin-fetch-html-count.txt || true
+            grep -cE "douyin fetch via api[[:space:]]*$" evidence/logcat-douyin.txt | tee evidence/douyin-fetch-api-count.txt || true
             grep "douyin fetch via" evidence/logcat-douyin.txt | head -20 || true
             python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/05-douyin-room-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print(f'douyin rooms screenshot pairs differing: {diff}/{len(pairs)}'); open('evidence/douyin-frame-diff.txt','w').write(str(diff))"
             test "$(cat evidence/douyin-fetch-html-count.txt)" -ge 1
