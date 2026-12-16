@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/core/common/core_log.dart';
 import 'package:pure_live/core/common/http_client.dart';
@@ -590,10 +592,115 @@ class DouyinSearch {
         CoreLog.error(e);
       }
 
-      return await _searchByPartition(kw, normalizedPage, normalizedPageSize);
+      final partitionRooms = await _searchByPartition(kw, normalizedPage, normalizedPageSize);
+      if (partitionRooms.isNotEmpty) {
+        return partitionRooms;
+      }
+
+      // Douyin's keyword search API answers anonymous visitors with
+      // status_code 2483 ("please log in first"), even with a fresh ttwid
+      // and even for a streamer who is live right now. Without this
+      // fallback every streamer/title search on Douyin returns nothing.
+      // Scan the public hot-live feed and match nickname/title locally,
+      // exact match first, then prefix, then fuzzy contains.
+      return await _searchByLiveScan(kw, normalizedPageSize);
     } catch (e) {
       CoreLog.error(e);
       return [];
     }
+  }
+
+  /// Match score for the live-scan fallback; higher is better.
+  /// Exact nickname > nickname prefix > nickname contains >
+  /// exact title > title prefix > title contains.
+  @visibleForTesting
+  static int liveScanScore(LiveRoom room, String keyword) {
+    final query = keyword.trim().toLowerCase();
+    if (query.isEmpty) return 0;
+    final nick = (room.nick ?? '').trim().toLowerCase();
+    final title = (room.title ?? '').trim().toLowerCase();
+    if (nick == query) return 100;
+    if (nick.startsWith(query)) return 80;
+    if (nick.contains(query)) return 60;
+    if (title == query) return 50;
+    if (title.startsWith(query)) return 40;
+    if (title.contains(query)) return 30;
+    return 0;
+  }
+
+  @visibleForTesting
+  static List<LiveRoom> rankLiveScanMatches(Iterable<LiveRoom> rooms, String keyword) {
+    final scored = <(int, int, LiveRoom)>[];
+    var index = 0;
+    for (final room in rooms) {
+      final score = liveScanScore(room, keyword);
+      if (score > 0) scored.add((score, index, room));
+      index++;
+    }
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      return byScore != 0 ? byScore : a.$2.compareTo(b.$2);
+    });
+    return scored.map((entry) => entry.$3).toList(growable: false);
+  }
+
+  /// Parses one hot-feed payload into rooms for the live-scan fallback.
+  @visibleForTesting
+  static List<LiveRoom> parseFeedRoomsForTesting(dynamic payload) {
+    final root = _asMap(payload);
+    if (root == null) return const [];
+    dynamic rawRooms = root['data'];
+    if (rawRooms is Map) rawRooms = rawRooms['data'];
+    if (rawRooms is! List) return const [];
+    final rooms = <LiveRoom>[];
+    final seen = <String>{};
+    for (final item in rawRooms) {
+      final envelope = _asMap(item);
+      if (envelope == null) continue;
+      final raw = _parseRawLiveData(envelope);
+      final room = _normalizeSearchItem(
+        raw,
+        fallback: {'nickname': envelope['nickname'], 'title': envelope['title']},
+      );
+      if (room == null || room.roomId == null || !seen.add(room.roomId!)) continue;
+      rooms.add(room);
+    }
+    return rooms;
+  }
+
+  static Future<List<LiveRoom>> _searchByLiveScan(String keyword, int pageSize) async {
+    final headers = await _getHeaders(keyword);
+    final params = {
+      'aid': '6383',
+      'app_name': 'douyin_web',
+      'need_map': '1',
+      'is_draw': '1',
+      'inner_from_drawer': '0',
+      'enter_source': 'web_homepage_hot_web_live_card',
+      'source_key': 'web_homepage_hot_web_live_card',
+    };
+    // The feed rotates rooms between calls; a few parallel pulls widen the
+    // net so a currently-live streamer is likely to be in the scan.
+    final payloads = await Future.wait(
+      List.generate(6, (_) async {
+        try {
+          return await HttpClient.instance.getJson(
+            'https://live.douyin.com/webcast/feed/',
+            queryParameters: params,
+            header: headers,
+          );
+        } catch (e) {
+          CoreLog.error(e);
+          return const <String, dynamic>{};
+        }
+      }),
+    );
+    final byId = <String, LiveRoom>{};
+    for (final payload in payloads) {
+      for (final room in parseFeedRoomsForTesting(payload)) {
+        byId.putIfAbsent(room.roomId!, () => room);
+      }
+    }
+    return rankLiveScanMatches(byId.values, keyword).take(pageSize).toList(growable: false);
   }
 }
