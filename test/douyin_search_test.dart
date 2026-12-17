@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/common/models/live_room.dart';
+import 'package:pure_live/core/sites.dart';
 import 'package:pure_live/core/site/douyin/douyin_search.dart';
 
 void main() {
@@ -81,5 +82,82 @@ void main() {
     expect(rooms.single.nick, '在播主播');
     expect(rooms.single.roomId, 'abc123');
     expect(rooms.single.liveStatus, LiveStatus.live);
+  });
+
+  test('signed search URL adds a_bogus and msToken and keeps query params', () {
+    final url = DouyinSearch.signedUrlForTesting(
+      'https://www.douyin.com/aweme/v1/web/live/search/',
+      const {'keyword': '金木', 'offset': '0', 'count': '30', 'aid': '6383'},
+    );
+    final uri = Uri.parse(url);
+    expect(uri.host, 'www.douyin.com');
+    expect(uri.path, '/aweme/v1/web/live/search/');
+    expect(uri.queryParameters['keyword'], '金木');
+    expect(uri.queryParameters['offset'], '0');
+    expect(uri.queryParameters['count'], '30');
+    expect(uri.queryParameters.containsKey('a_bogus'), isTrue);
+    expect(uri.queryParameters.containsKey('msToken'), isTrue);
+  });
+
+  Map<String, dynamic> roomCard({
+    required String id,
+    required String nick,
+    required String title,
+    String? webRid,
+    String viewers = '321',
+  }) {
+    return {
+      'lives': {
+        'rawdata': jsonEncode({
+          'id_str': id,
+          'status': 2,
+          'title': title,
+          'web_rid': webRid,
+          'owner': {'nickname': nick, 'web_rid': webRid},
+          'cover': {
+            'url_list': ['https://example.com/cover-$id.webp'],
+          },
+          'room_view_stats': {'user_count': int.tryParse(viewers)},
+        }),
+      },
+    };
+  }
+
+  test('parses multiple live rooms: nickname samples, room ids and field match', () {
+    final rooms = DouyinSearch.parseSearchPayloadForTesting([
+      roomCard(id: 'r1', nick: '主播A', title: '王者上分', webRid: 'web-a', viewers: '120'),
+      roomCard(id: 'r2', nick: '主播B', title: '恐怖游戏夜', webRid: 'web-b', viewers: '456'),
+      roomCard(id: 'r3', nick: '主播C', title: '美食探店', webRid: 'web-c', viewers: '78'),
+      // Duplicate card for the same room must collapse to one entry.
+      roomCard(id: 'r2', nick: '主播B', title: '恐怖游戏夜', webRid: 'web-b', viewers: '456'),
+    ]);
+
+    expect(rooms, hasLength(3));
+    final byRid = {for (final r in rooms) r.roomId!: r};
+
+    expect(byRid['web-a']!.nick, '主播A');
+    expect(byRid['web-a']!.title, '王者上分');
+    expect(byRid['web-b']!.onlineViewers, '456');
+    expect(byRid['web-c']!.link, 'https://live.douyin.com/web-c');
+    expect(byRid.values.every((r) => r.platform == Sites.douyinSite), isTrue);
+    expect(byRid.values.every((r) => r.liveStatus == LiveStatus.live), isTrue);
+  });
+
+  test('returns empty list for non-list payloads and null room data', () {
+    expect(DouyinSearch.parseSearchPayloadForTesting(null), isEmpty);
+    expect(DouyinSearch.parseSearchPayloadForTesting('not-a-list'), isEmpty);
+    expect(DouyinSearch.parseSearchPayloadForTesting(<Map<String, dynamic>>[]), isEmpty);
+  });
+
+  test('general search stream endpoint signs with the same a_bogus/msToken scheme', () {
+    final url = DouyinSearch.signedUrlForTesting(
+      'https://www.douyin.com/aweme/v1/web/general/search/stream/',
+      const {'keyword': '主播C', 'offset': '0', 'count': '30'},
+    );
+    final uri = Uri.parse(url);
+    expect(uri.path, '/aweme/v1/web/general/search/stream/');
+    expect(uri.queryParameters['keyword'], '主播C');
+    expect(uri.queryParameters.containsKey('a_bogus'), isTrue);
+    expect(uri.queryParameters.containsKey('msToken'), isTrue);
   });
 }

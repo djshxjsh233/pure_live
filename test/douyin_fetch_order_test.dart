@@ -16,73 +16,74 @@ LiveRoom liveRoom(String id) => LiveRoom(
 );
 
 Future<LiveRoom> resolve({
-  required Future<LiveRoom> Function() html,
   required Future<LiveRoom> Function() api,
+  required Future<LiveRoom> Function() html,
   List<String>? logs,
   void Function()? onRoundRetry,
-}) => DouyinSite.resolveRoomDetailHtmlFirst(
-  html: html,
-  api: api,
-  log: logs?.add,
-  retryDelay: Duration.zero,
-  onRoundRetry: onRoundRetry,
-);
+}) =>
+    DouyinSite.resolveRoomDetailApiFirst(
+      api: api,
+      html: html,
+      log: logs?.add,
+      retryDelay: Duration.zero,
+      onRoundRetry: onRoundRetry,
+    );
 
 void main() {
-  group('Douyin room fetch order (HTML first, API fallback)', () {
-    test('uses the HTML path first and never calls the API on success', () async {
+  group('Douyin room fetch order (API first, HTML fallback)', () {
+    test('uses the API path first and never calls HTML on success', () async {
       final calls = <String>[];
       final logs = <String>[];
       final room = await resolve(
+        api: () async {
+          calls.add('api');
+          return liveRoom('api-room');
+        },
         html: () async {
           calls.add('html');
           return liveRoom('html-room');
         },
-        api: () async {
-          calls.add('api');
-          return liveRoom('api-room');
-        },
         logs: logs,
       );
 
-      expect(calls, ['html']);
-      expect(room.roomId, 'html-room');
-      expect(logs, contains('douyin fetch via html'));
-      expect(logs, contains('douyin fetch attempt=1 via html ok'));
+      expect(calls, ['api']);
+      expect(room.roomId, 'api-room');
+      expect(logs, contains('douyin fetch via api'));
+      expect(logs, contains('douyin fetch attempt=1 via api ok'));
     });
 
-    test('falls back to the API only after the HTML path fails', () async {
+    test('falls back to HTML only after the API path fails', () async {
       final calls = <String>[];
       final logs = <String>[];
       final room = await resolve(
-        html: () async {
-          calls.add('html');
-          throw StateError('render data missing');
-        },
         api: () async {
           calls.add('api');
-          return liveRoom('api-room');
+          throw StateError('render data missing');
+        },
+        html: () async {
+          calls.add('html');
+          return liveRoom('html-room');
         },
         logs: logs,
       );
 
-      expect(calls, ['html', 'api']);
-      expect(room.roomId, 'api-room');
-      expect(logs.any((l) => l.startsWith('douyin fetch via html failed, falling back to api')), isTrue);
-      expect(logs.last, 'douyin fetch via api');
+      expect(calls, ['api', 'html']);
+      expect(room.roomId, 'html-room');
+      expect(logs.any((l) => l.startsWith('douyin fetch via api failed, falling back to html')), isTrue);
+      expect(logs.last, 'douyin fetch via html');
     });
 
-    test('offline room returns immediately without API or retry', () async {
-      var apiCalls = 0;
+    test('offline room returns immediately without HTML or retry', () async {
+      var htmlCalls = 0;
       final room = await resolve(
-        html: () async => LiveRoom(roomId: 'off', platform: 'douyin', status: false, liveStatus: LiveStatus.offline),
-        api: () async {
-          apiCalls++;
-          return liveRoom('api-room');
+        api: () async => LiveRoom(roomId: 'off', platform: 'douyin', status: false, liveStatus: LiveStatus.offline),
+        html: () async {
+          htmlCalls++;
+          return liveRoom('html-room');
         },
       );
       expect(room.isLiveNow, isFalse);
-      expect(apiCalls, 0);
+      expect(htmlCalls, 0);
     });
   });
 
@@ -93,20 +94,20 @@ void main() {
       var refreshes = 0;
       var htmlAttempts = 0;
       final room = await resolve(
+        api: () async {
+          calls.add('api');
+          throw Exception('发送GET请求失败');
+        },
         html: () async {
           calls.add('html');
           if (++htmlAttempts == 1) throw Exception('发送HEAD请求失败');
           return liveRoom('html-room-2');
         },
-        api: () async {
-          calls.add('api');
-          throw Exception('发送GET请求失败');
-        },
         logs: logs,
         onRoundRetry: () => refreshes++,
       );
       expect(room.roomId, 'html-room-2');
-      expect(calls, ['html', 'api', 'html']);
+      expect(calls, ['api', 'html', 'api', 'html']);
       expect(refreshes, 1);
       expect(logs, contains('douyin fetch attempt=1 via html fail reason=network: Exception: 发送HEAD请求失败'));
       expect(logs.any((l) => l.startsWith('douyin fetch retry round=2')), isTrue);
@@ -114,22 +115,22 @@ void main() {
 
     test('live room without a playable stream counts as failure and falls back', () async {
       final room = await resolve(
-        html: () async =>
+        api: () async =>
             LiveRoom(roomId: 'no-stream', platform: 'douyin', status: true, liveStatus: LiveStatus.live, data: {}),
-        api: () async => liveRoom('api-room'),
+        html: () async => liveRoom('html-room'),
       );
-      expect(room.roomId, 'api-room');
+      expect(room.roomId, 'html-room');
     });
 
     test('final failure throws a classified Chinese error after two rounds', () async {
       var calls = 0;
       await expectLater(
         resolve(
-          html: () async {
+          api: () async {
             calls++;
             throw TimeoutException('slow');
           },
-          api: () async {
+          html: () async {
             calls++;
             throw HttpError('forbidden', statusCode: 403);
           },
@@ -148,13 +149,13 @@ void main() {
       var calls = 0;
       await expectLater(
         resolve(
-          html: () async {
+          api: () async {
             calls++;
             throw HttpError('missing', statusCode: 404);
           },
-          api: () async {
+          html: () async {
             calls++;
-            return liveRoom('api-room');
+            return liveRoom('html-room');
           },
         ),
         throwsA(isA<DouyinRoomFetchException>().having((e) => e.kind, 'kind', DouyinFetchFailureKind.notFound)),
