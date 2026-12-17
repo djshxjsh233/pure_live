@@ -314,6 +314,8 @@ jobs:
             sleep 3
             adb shell input keyevent 4
             sleep 3
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 6
             echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "Favorites" "关注" || adb shell input tap 180 2215
             sleep 8
             adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
