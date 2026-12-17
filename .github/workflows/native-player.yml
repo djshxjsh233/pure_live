@@ -24,8 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -108,13 +108,13 @@ jobs:
             test "$CERT" = "$EXPECTED_CERT_SHA256"
           done
           ls -lh emulator-release.apk emulator-overlay.apk "$APK_NAME" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pure-live-native-player-apk
           path: |
             emulator-release.apk
             emulator-overlay.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pure-live-release-apk
           path: |
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pure-live-native-player-apk
           path: apk
@@ -148,7 +148,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8117" evidence/version-overlay.txt
+            grep -q "versionCode=8118" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -380,7 +380,7 @@ jobs:
             adb logcat -d > evidence/logcat.txt
             grep -c "FATAL EXCEPTION" evidence/logcat.txt > evidence/fatal-count.txt || true
             cat evidence/pid.txt evidence/fatal-count.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: emulator-evidence
@@ -392,7 +392,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pure-live-release-apk
           path: release
@@ -405,5 +405,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="抖音取流黑屏优化：网页 HTML 优先、原 API 兜底，双失败后自动退避重试整轮（刷新匿名 ttwid），直播中无可播放流也算失败继续兜底；最终失败按超时/网络/风控/未开播分类中文提示，黑屏页显示原因并可点重试重新取流；每轮尝试路径与失败原因写入日志。固定签名不变，可直接覆盖安装保留数据。"
+          NOTES="每日官网最新稳定版同步：Flutter 3.50.3、AGP 9.5.3、Gradle 9.9.4、Media3 1.11.1、Kotlin 2.5.0 已是最新稳定；pure_live 全部 pub 依赖升至最新可解析稳定版（105 个包变化，含 easy_refresh 3.5.1→4.0.0、hashlib 2.4.2→4.2.3、brotli 0.6.0→1.0.0、window_manager 0.5.2→0.7.2、tray_manager 0.7.0→0.9.2、syncfusion 34.2.9→35.2.17、open_filex 4.7.0→5.0.0、material_ui 1.4.0→1.14.0、hive_ce 2.20.0→2.25.0 等），window_manager 改用官方 legacy 兼容导入。站点签名代码未改。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber
