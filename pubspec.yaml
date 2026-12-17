@@ -78,7 +78,7 @@ dependencies:
   dynamic_color: ^2.1.0 # 动态主题色
   material_ui: ^1.4.0 # dynamic_color 2.x 的独立 Material ColorScheme 桥接
   waterfall_flow: ^3.1.1 # 瀑布流布局
-  easy_refresh: ^4.0.0 # 下拉刷新/上拉加载
+  easy_refresh: ^3.5.0 # 4.0 requires material_ui; app still on flutter/material, upstream says stay on 3.5.x # 下拉刷新/上拉加载
   flutter_smart_dialog: ^5.1.0 # 自定义弹窗
   flex_color_picker: ^4.0.0 # 颜色选择器
   bordered_text: ^3.0.2 # 带边框文字
@@ -91,9 +91,9 @@ dependencies:
   remixicon: ^4.9.3 # Remix图标库
 
   # -------------------------- 窗口/桌面端控制 --------------------------
-  window_manager: ^0.7.2 # 桌面端窗口管理
+  window_manager: ^0.5.1 # 0.7 legacy bridge changes native exit/window calls; keep until desktop migration # 桌面端窗口管理
   windows_single_instance: ^1.2.0
-  tray_manager: ^0.9.2 # 系统托盘管理
+  tray_manager: ^0.7.0 # paired with window_manager 0.5.x desktop stack # 系统托盘管理
   flutter_acrylic: ^1.1.4 # 亚克力毛玻璃效果
   screen_retriever:
     git:

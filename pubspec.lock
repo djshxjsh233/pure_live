@@ -341,10 +341,10 @@ packages:
     dependency: transitive
     description:
       name: cnativeapi
-      sha256: "7b613385dc74dac10025854848317b8eff61b933e407d2f2dd9cad9e0a43e879"
+      sha256: "43fce94bdf2f60e15bb7b0ef7b78b60fc0758e5463817fa17c5fb59f149566dd"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.3"
+    version: "0.3.0"
   code_assets:
     dependency: "direct overridden"
     description:
@@ -573,10 +573,10 @@ packages:
     dependency: "direct main"
     description:
       name: easy_refresh
-      sha256: e8a3c60f940b53d7fb8365d5f14fbf2c2b157ba69f947dcccebed41736b0aacf
+      sha256: "513a5dc82c044f8a9c9a3d600b3d5d3256070575bfd8761940533d8e209ba79b"
       url: "https://pub.dev"
     source: hosted
-    version: "4.0.0"
+    version: "3.5.1"
   enven:
     dependency: "direct dev"
     description:
@@ -1306,18 +1306,10 @@ packages:
     dependency: transitive
     description:
       name: nativeapi
-      sha256: "0b27c3f31b3e41ba4e2d5484df5e7c5fc53f5e4836698d2643a3e41edd851b04"
+      sha256: "2f40b3ac356097f56efa8188703159c303ce2b8b078d04c3d2d4afbe95b384ce"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.3"
-  nativeapi_flutter:
-    dependency: transitive
-    description:
-      name: nativeapi_flutter
-      sha256: "6d2ffc61d0ccd02dd8f569954e1558ecd3287296baa39eb599fdb287e898fa34"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.3"
+    version: "0.3.0"
   nm:
     dependency: "direct overridden"
     description:
@@ -2031,10 +2023,10 @@ packages:
     dependency: "direct main"
     description:
       name: tray_manager
-      sha256: "56bb3987195cf1c9dfabe6db82da64d5a03cf6324a2a347b79d5052447fd53a7"
+      sha256: "1f504e8e858cf44af1f5147df05d68ef735902d3259eac69aafc8afd8ee38a0e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.2"
+    version: "0.7.0"
   typed_data:
     dependency: transitive
     description:
@@ -2303,10 +2295,10 @@ packages:
     dependency: "direct main"
     description:
       name: window_manager
-      sha256: e4e36bbe1b57afe04220c9cfe2c92d85004a47763ae0b6695b7a93ddb055f9b6
+      sha256: "05c231fd7b23d2380f14c5cc10b7b93d60d4fa4a2fb4e0f032de27e44b5560e9"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.2"
+    version: "0.5.2"
   windows_file_picker:
     dependency: transitive
     description:
@@ -2349,4 +2341,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: ">=3.50.0"
+  flutter: ">=3.47.0"
