@@ -389,6 +389,27 @@ jobs:
             adb shell input keyevent 66
             sleep 25
             adb exec-out screencap -p > evidence/12i-search-douyin-title-kw.png
+            curl -s -A "Mozilla/5.0" -e "https://live.kuaishou.com/" "https://live.kuaishou.com/live_api/gameboard/list?filterType=0&pageSize=20&gameId=1001&page=1" > evidence/kuaishou-board.json || true
+            python3 -c "import re,json; d=json.load(open('evidence/kuaishou-board.json')); rooms=d.get('data',{}).get('list',[]); toks=[]; [toks.extend(re.findall(r'[A-Za-z0-9]{3,}',(r.get('author') or {}).get('name',''))) for r in rooms]; open('evidence/kuaishou-live-nick.txt','w').write(max(set(toks),key=toks.count) if toks else 'KPL'); print('kuaishou board rooms',len(rooms),'token',open('evidence/kuaishou-live-nick.txt').read())" | tee evidence/kuaishou-live-probe.txt || echo KPL > evidence/kuaishou-live-nick.txt
+            adb shell input swipe 900 365 300 365 300
+            sleep 1
+            adb shell input tap 880 365
+            sleep 3
+            adb shell input tap 540 210
+            sleep 1
+            adb shell input keyevent 123
+            for i in $(seq 1 40); do adb shell input keyevent 67; done
+            adb shell input text "$(cat evidence/kuaishou-live-nick.txt)"
+            sleep 1
+            adb exec-out screencap -p > evidence/12i2-search-kuaishou-nick-input.png
+            adb shell input keyevent 66
+            sleep 25
+            adb exec-out screencap -p > evidence/12i3-search-kuaishou-live-nick.png
+            adb shell input tap 270 900
+            sleep 20
+            adb exec-out screencap -p > evidence/12i4-search-kuaishou-play.png
+            adb shell input keyevent 4
+            sleep 3
             adb shell input keyevent 4
             sleep 3
             adb shell input keyevent 4
