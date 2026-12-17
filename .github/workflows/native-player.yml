@@ -389,8 +389,10 @@ jobs:
             adb shell input keyevent 66
             sleep 25
             adb exec-out screencap -p > evidence/12i-search-douyin-title-kw.png
-            adb shell am start -n com.mystyle.purelive/.MainActivity
-            sleep 12
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input keyevent 4
+            sleep 3
             adb exec-out screencap -p > evidence/12j-relaunch-home.png
             adb shell input tap 70 205
             sleep 3
