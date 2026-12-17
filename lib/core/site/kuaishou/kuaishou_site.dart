@@ -526,21 +526,191 @@ class KuaishowSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     return operation;
   }
 
+  // Category-board pool cache: boards are deterministic paginated lists,
+  // so a pool built seconds ago still answers the next keyword.
+  static List<LiveRoom>? _searchPoolCache;
+  static DateTime? _searchPoolCachedAt;
+
   @override
-  Future<List<LiveRoom>> searchRooms(String keyword, {int page = 1, int pageSize = 30}) async {
-    // Live-stream search answers anonymous visitors with "服务器繁忙", so the
-    // web search page never lists rooms (upstream #881). The streamer search
-    // stays public and reports whether each streamer is live. When the viewer
-    // has logged in, their own cookie rides along: the same endpoint answers
-    // logged-in requests without the anonymous rate limiting.
-    final configuredCookie = SettingsService.to.cookieManager.kuaishouCookie.v.trim();
-    final result = await HttpClient.instance.getJson(
-      'https://live.kuaishou.com/live_api/search/author',
-      queryParameters: {'keyword': keyword, 'page': page, 'lssid': ''},
-      header: searchHeaders(keyword, configuredCookie),
+  Future<List<LiveRoom>> searchRooms(
+    String keyword, {
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    // Measured 2026-12-17: the author search answers anonymous visitors
+    // with an empty list even for a live streamer's exact name (and the
+    // live-stream search answers "服务器繁忙", upstream #881), so relying
+    // on it alone made Kuaishou search find nothing on device. The
+    // category boards (gameboard/non-gameboard) are deterministic
+    // paginated lists of rooms that are live right now: page 1 of every
+    // category is ~940 rooms. Search therefore merges the author search
+    // (kept for logged-in viewers, whose cookie rides along) with a
+    // board-pool scan matched locally, exact streamer name first. The
+    // search page gives each site 12 seconds, so every leg is bounded
+    // and a partial pool still answers.
+    final configuredCookie = SettingsService.to.cookieManager.kuaishouCookie.v
+        .trim();
+    Future<List<LiveRoom>> authorSearch() async {
+      try {
+        final result = await HttpClient.instance
+            .getJson(
+              'https://live.kuaishou.com/live_api/search/author',
+              queryParameters: {'keyword': keyword, 'page': page, 'lssid': ''},
+              header: searchHeaders(keyword, configuredCookie),
+            )
+            .timeout(const Duration(seconds: 6));
+        return parseAuthorSearch(result);
+      } catch (_) {
+        return const [];
+      }
+    }
+
+    if (page > 1) {
+      // Later pages only extend the author search; the board pool is a
+      // page-1 snapshot and repeating it would just duplicate rooms.
+      return (await authorSearch()).take(pageSize).toList(growable: false);
+    }
+
+    final stopwatch = Stopwatch()..start();
+    final authorFuture = authorSearch();
+    var pool = _cachedSearchPool();
+    var phase = pool != null ? 'cache' : 'none';
+    if (pool == null) {
+      final areas = await _searchBoardAreas();
+      pool = await _fetchBoardPool(areas, 1);
+      phase = '1';
+      final exact = pool.any((room) => searchTier(room, keyword) == 0);
+      // Phase 2 (board page 2) only when phase 1 found no exact streamer
+      // and enough of the site's time budget remains.
+      if (!exact && stopwatch.elapsed < const Duration(seconds: 4)) {
+        pool = [...pool, ...await _fetchBoardPool(areas, 2)];
+        phase = '2';
+      }
+      if (pool.isNotEmpty) {
+        _searchPoolCache = pool;
+        _searchPoolCachedAt = DateTime.now();
+      }
+    }
+    final authorRooms = await authorFuture;
+    final ranked = rankSearchPool([...authorRooms, ...pool], keyword);
+    debugPrint(
+      'kuaishou search keyword=$keyword authorHits=${authorRooms.length} '
+      'poolRooms=${pool.length} phase=$phase hits=${ranked.length} '
+      'elapsedMs=${stopwatch.elapsedMilliseconds}',
     );
-    return parseAuthorSearch(result).take(pageSize).toList(growable: false);
+    return ranked.take(pageSize).toList(growable: false);
   }
+
+  List<LiveRoom>? _cachedSearchPool() {
+    final pool = _searchPoolCache;
+    final at = _searchPoolCachedAt;
+    if (pool == null || at == null) return null;
+    if (DateTime.now().difference(at) > const Duration(seconds: 90))
+      return null;
+    return pool;
+  }
+
+  /// The ~50 top categories whose boards make up the search pool.
+  Future<List<LiveArea>> _searchBoardAreas() async {
+    try {
+      final result = await HttpClient.instance
+          .getJson(
+            'https://live.kuaishou.com/live_api/category/data',
+            header: headers,
+          )
+          .timeout(const Duration(seconds: 5));
+      final list = result is Map
+          ? (result['data'] is Map ? result['data']['list'] : null)
+          : null;
+      if (list is! List) return const [];
+      return [
+        for (final item in list)
+          if (item is Map && item['id']?.toString().isNotEmpty == true)
+            LiveArea(
+              areaId: item['id'].toString(),
+              areaName: item['name']?.toString() ?? '',
+              platform: Sites.kuaishouSite,
+            ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<LiveRoom>> _fetchBoardPool(List<LiveArea> areas, int page) async {
+    if (areas.isEmpty) return const [];
+    Future<List<LiveRoom>> board(LiveArea area) async {
+      // Boards intermittently drop connections; one retry, then the
+      // partial pool still searches.
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          return await getCategoryRooms(
+            area,
+            page: page,
+          ).timeout(const Duration(seconds: 7));
+        } catch (_) {
+          if (attempt == 1) return const [];
+        }
+      }
+      return const [];
+    }
+
+    final batches = await Future.wait(areas.map(board));
+    return [for (final batch in batches) ...batch];
+  }
+
+  /// Match tier for [keyword]: lower is better, null is no match.
+  /// Exact streamer name beats prefix beats contains, then title tiers.
+  @visibleForTesting
+  static int? searchTier(LiveRoom room, String keyword) {
+    String norm(String value) =>
+        value.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final query = norm(keyword);
+    if (query.isEmpty) return null;
+    final nick = norm(room.nick ?? '');
+    final title = norm(room.title ?? '');
+    if (nick == query) return 0;
+    if (nick.startsWith(query)) return 1;
+    if (nick.contains(query)) return 2;
+    if (title == query) return 3;
+    if (title.startsWith(query)) return 4;
+    if (title.contains(query)) return 5;
+    return null;
+  }
+
+  /// Dedupe by room id (live board copy with stream data wins over an
+  /// author-search copy), keep only matches, exact matches first.
+  @visibleForTesting
+  static List<LiveRoom> rankSearchPool(List<LiveRoom> rooms, String keyword) {
+    final byId = <String, LiveRoom>{};
+    for (final room in rooms) {
+      final id = room.roomId?.trim() ?? '';
+      if (id.isEmpty) continue;
+      final existing = byId[id];
+      if (existing == null ||
+          _searchCopyScore(room) > _searchCopyScore(existing)) {
+        byId[id] = room;
+      }
+    }
+    final matched = <(int, LiveRoom)>[];
+    for (final room in byId.values) {
+      final tier = searchTier(room, keyword);
+      if (tier != null) matched.add((tier, room));
+    }
+    matched.sort((a, b) {
+      final byTier = a.$1.compareTo(b.$1);
+      if (byTier != 0) return byTier;
+      final byLive = (b.$2.isLiveNow ? 1 : 0).compareTo(a.$2.isLiveNow ? 1 : 0);
+      if (byLive != 0) return byLive;
+      return (int.tryParse(b.$2.watching ?? '') ?? 0).compareTo(
+        int.tryParse(a.$2.watching ?? '') ?? 0,
+      );
+    });
+    return [for (final entry in matched) entry.$2];
+  }
+
+  static int _searchCopyScore(LiveRoom room) =>
+      (room.data != null ? 2 : 0) + (room.isLiveNow ? 1 : 0);
 
   /// Headers for the author search; the viewer's own login cookie is only
   /// attached when one is actually stored.
