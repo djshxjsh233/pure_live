@@ -4,6 +4,7 @@ import 'package:pure_live/common/index.dart';
 import 'package:pure_live/core/common/core_log.dart';
 import 'package:pure_live/core/common/http_client.dart';
 import 'package:pure_live/core/site/douyin/douyin_audience.dart';
+import 'package:pure_live/core/utils/douyin/douyin_utils.dart';
 
 class DouyinSearch {
   static const String host = 'https://live.douyin.com';
@@ -89,7 +90,10 @@ class DouyinSearch {
       for (final value in setCookieValues) {
         final cookie = value.split(';').first.trim();
 
-        if (cookie.startsWith('ttwid=') || cookie.startsWith('UIFID_TEMP=')) {
+        if (cookie.startsWith('ttwid=') ||
+            cookie.startsWith('UIFID_TEMP=') ||
+            cookie.startsWith('__ac_nonce=') ||
+            cookie.startsWith('msToken=')) {
           cookies.add(cookie);
         }
       }
@@ -114,6 +118,26 @@ class DouyinSearch {
       if (cookie.isNotEmpty) 'Cookie': cookie,
     };
   }
+
+  /// The web aweme search endpoints reject anonymous visitors without the
+  /// same `a_bogus` / `msToken` signature the room enter API uses. Route
+  /// them through [DouyinUtils.buildRequestUrl] so a fresh anonymous ttwid
+  /// session still returns search cards instead of a 2483/empty risk-control
+  /// answer.
+  static Future<dynamic> _getSignedSearchJson(
+    String baseUrl,
+    Map<String, dynamic> params,
+    String keyword,
+  ) async {
+    final headers = await _getHeaders(keyword);
+    final signedUrl = DouyinUtils.buildRequestUrl(baseUrl, params);
+    return HttpClient.instance.getJson(signedUrl, header: headers);
+  }
+
+  /// Test seam: expose the signed request URL without touching the network.
+  @visibleForTesting
+  static String signedUrlForTesting(String baseUrl, Map<String, dynamic> params) =>
+      DouyinUtils.buildRequestUrl(baseUrl, params);
 
   static String _firstNonEmpty(List<dynamic> values) {
     for (final value in values) {
@@ -337,8 +361,6 @@ class DouyinSearch {
     final count = pageSize.clamp(1, 50).toInt();
     final offset = count * (page - 1);
 
-    final headers = await _getHeaders(keyword);
-
     final params = {
       'device_platform': 'webapp',
       'aid': '6383',
@@ -354,21 +376,19 @@ class DouyinSearch {
       'os_version': '10',
     };
 
-    final result = await HttpClient.instance.getJson(
+    final result = await _getSignedSearchJson(
       'https://www.douyin.com/aweme/v1/web/live/search/',
-      queryParameters: params,
-      header: headers,
+      params,
+      keyword,
     );
 
-    if (result['status_code'] != 0) return [];
+    if (result is! Map || result['status_code'] != 0) return [];
     return _extractSearchVideos(result['data']);
   }
 
   static Future<List<LiveRoom>> _searchByGeneralApi(String keyword, int page, int pageSize) async {
     final count = pageSize.clamp(1, 50).toInt();
     final offset = count * (page - 1);
-
-    final headers = await _getHeaders(keyword);
 
     final params = {
       'device_platform': 'webapp',
@@ -381,13 +401,13 @@ class DouyinSearch {
       'os_version': '10',
     };
 
-    final result = await HttpClient.instance.getJson(
+    final result = await _getSignedSearchJson(
       'https://www.douyin.com/aweme/v1/web/general/search/stream/',
-      queryParameters: params,
-      header: headers,
+      params,
+      keyword,
     );
 
-    if (result['status_code'] != 0) return [];
+    if (result is! Map || result['status_code'] != 0) return [];
     return _extractSearchVideos(result['data']);
   }
 
@@ -399,6 +419,8 @@ class DouyinSearch {
       queryParameters: {'keyword': keyword, 'aid': '6383'},
       header: headers,
     );
+
+    if (result is! Map) return [];
 
     final data = _asMap(result['data']);
 
