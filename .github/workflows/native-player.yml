@@ -391,6 +391,11 @@ jobs:
             adb shell input keyevent 66
             sleep 25
             adb exec-out screencap -p > evidence/12i-search-douyin-title-kw.png
+            adb shell am start -n com.mystyle.purelive/.MainActivity
+            sleep 6
+            adb shell input tap 985 210
+            sleep 4
+            adb exec-out screencap -p > evidence/12i1-search-reopen.png
             curl -s -A "Mozilla/5.0" -e "https://live.kuaishou.com/" "https://live.kuaishou.com/live_api/gameboard/list?filterType=0&pageSize=20&gameId=1001&page=1" > evidence/kuaishou-board.json || true
             python3 -c "import re,json; d=json.load(open('evidence/kuaishou-board.json')); rooms=d.get('data',{}).get('list',[]); toks=[]; [toks.extend(re.findall(r'[A-Za-z0-9]{3,}',(r.get('author') or {}).get('name',''))) for r in rooms]; open('evidence/kuaishou-live-nick.txt','w').write(max(set(toks),key=toks.count) if toks else 'KPL'); print('kuaishou board rooms',len(rooms),'token',open('evidence/kuaishou-live-nick.txt').read())" | tee evidence/kuaishou-live-probe.txt || echo KPL > evidence/kuaishou-live-nick.txt
             adb shell input swipe 900 365 300 365 300
