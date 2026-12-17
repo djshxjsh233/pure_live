@@ -189,7 +189,7 @@ jobs:
             echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "Douyin" || adb shell input tap 735 200
             sleep 10
             adb exec-out screencap -p > evidence/05-popular-douyin.png
-            # Douyin HTML-first fetch: play 5 distinct rooms from the popular
+            # Douyin API-first fetch (HTML fallback): play 5 distinct rooms from the popular
             # grid (2 columns), two screenshots 8s apart per room so a frozen
             # or black picture shows up as identical md5s, and record how
             # long each room stayed playing.
@@ -208,7 +208,7 @@ jobs:
             grep "douyin fetch attempt" evidence/logcat-douyin.txt > evidence/douyin-fetch-attempt-log.txt || true
             cat evidence/douyin-fetch-attempt-log.txt || true
             python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/05-douyin-room-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print(f'douyin rooms screenshot pairs differing: {diff}/{len(pairs)}'); open('evidence/douyin-frame-diff.txt','w').write(str(diff))"
-            test "$(cat evidence/douyin-fetch-html-count.txt)" -ge 1
+            test "$(( $(cat evidence/douyin-fetch-html-count.txt) + $(cat evidence/douyin-fetch-api-count.txt) ))" -ge 3
             test "$(cat evidence/douyin-frame-diff.txt)" -ge 3
             # Constructed double-failure: go offline, open a Douyin room,
             # expect classified error + retry button instead of black screen,

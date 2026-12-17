@@ -148,7 +148,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       }
       if (foundFirstBrace && openBraces == 0) {
         String rawData = source.substring(startIndex, i + 1);
-        return rawData.replaceAll('\"', '"').replaceAll(r'\\', r'\');
+        return rawData.replaceAll(r'\"', '"').replaceAll(r'\\', r'\');
       }
     }
     return '';
@@ -720,8 +720,11 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     var detail = await _getRoomDataByHtml(roomId);
     var webRid = roomId;
 
+    if (detail["roomStore"]?["roomInfo"]?["room"] == null) {
+      throw DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试');
+    }
     var realRoomId = detail["roomStore"]["roomInfo"]["room"]["id_str"].toString();
-    final rawUserUniqueId = detail["userStore"]["odin"]["user_unique_id"].toString();
+    final rawUserUniqueId = detail["userStore"]?["odin"]?["user_unique_id"]?.toString() ?? '';
     var userUniqueId = RegExp(r'^\d{19}$').hasMatch(rawUserUniqueId) ? rawUserUniqueId : _anonymousUserUniqueId;
     var roomInfo = detail["roomStore"]["roomInfo"]["room"];
     var owner = roomInfo["owner"];
