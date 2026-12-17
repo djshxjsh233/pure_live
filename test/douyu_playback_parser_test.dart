@@ -165,6 +165,18 @@ void main() {
       expect(beyond.urls, isEmpty);
     });
   });
+
+  test('anonymous ws CDN lease expire=300 is rewritten to expire=0; other lines untouched', () {
+    const wsUrl = 'https://ws-cdn.example/live/room.flv?fcdn=ws&expire=300&sign=abc';
+    expect(DouyuSite.patchAnonymousLease(wsUrl), contains('expire=0'));
+    expect(DouyuSite.patchAnonymousLease(wsUrl), isNot(contains('expire=300')));
+
+    const nonWsUrl = 'https://hls-cdn.example/live/room.m3u8?fcdn=hls&expire=300&sign=abc';
+    expect(DouyuSite.patchAnonymousLease(nonWsUrl), nonWsUrl);
+
+    const fixedLease = 'https://ws-cdn.example/live/room.flv?fcdn=ws&expire=0&sign=abc';
+    expect(DouyuSite.patchAnonymousLease(fixedLease), fixedLease);
+  });
 }
 
 class _FakeDouyuCursorSite extends DouyuSite {

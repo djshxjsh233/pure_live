@@ -30,6 +30,32 @@ void main() {
       expect(qualities.last.data, ['https://cdn.test/sd2.flv', 'https://cdn.test/sd2.m3u8']);
     });
 
+    test('reads pull_data Flv/Hls arrays when legacy maps omit the quality', () {
+      final qualities = DouyinSite.parseStreamQualities({
+        'live_core_sdk_data': {
+          'pull_data': {
+            'options': {
+              'qualities': [
+                {'name': '超清', 'sdk_key': 'HD1'},
+              ],
+            },
+            'Flv': [
+              {'quality_name': 'HD1', 'url': 'https://cdn.test/list.flv'},
+            ],
+            'Hls': [
+              {'quality_name': 'HD1', 'url': 'https://cdn.test/list.m3u8'},
+            ],
+          },
+        },
+      });
+
+      expect(qualities.single.selectionId, 'hd1');
+      expect(qualities.single.data, [
+        'https://cdn.test/list.flv',
+        'https://cdn.test/list.m3u8',
+      ]);
+    });
+
     test('parses modern stream_data and excludes advertised choices without URLs', () {
       final streamData = jsonEncode({
         'data': {
@@ -139,6 +165,47 @@ void main() {
       expect(qualities.map((quality) => quality.quality), ['原画', '蓝光', '超清', '高清', '标清', '流畅']);
       expect(qualities.map((quality) => quality.selectionId), ['origin', 'full_hd1', 'hd1', 'sd2', 'sd1', 'md']);
       expect(qualities.last.sort, 1000000);
+    });
+
+    test('gates map-scheme tiers against candidate_resolution; retired map URLs stay hidden', () {
+      final qualities = DouyinSite.parseStreamQualities({
+        'candidate_resolution': ['SD1', 'SD2', 'HD1'],
+        'flv_pull_url': {
+          'FULL_HD1': 'https://cdn.test/full.flv',
+          'HD1': 'https://cdn.test/hd1.flv',
+          'SD1': 'https://cdn.test/sd1.flv',
+          'SD2': 'https://cdn.test/sd2.flv',
+        },
+        'hls_pull_url_map': {
+          'FULL_HD1': 'https://cdn.test/full.m3u8',
+          'HD1': 'https://cdn.test/hd1.m3u8',
+          'SD1': 'https://cdn.test/sd1.m3u8',
+          'SD2': 'https://cdn.test/sd2.m3u8',
+        },
+      });
+
+      expect(qualities.map((quality) => quality.selectionId), ['hd1', 'sd2', 'sd1']);
+      expect(qualities.any((quality) => quality.selectionId == 'full_hd1'), isFalse);
+      expect(qualities.first.data, ['https://cdn.test/hd1.flv', 'https://cdn.test/hd1.m3u8']);
+    });
+
+    test('uses pull-list quality_name as the label when option and resolution names are absent', () {
+      final qualities = DouyinSite.parseStreamQualities({
+        'live_core_sdk_data': {
+          'pull_data': {
+            'Flv': [
+              {'quality_name': '超清', 'url': 'https://cdn.test/list.flv'},
+            ],
+            'Hls': [
+              {'quality_name': '超清', 'url': 'https://cdn.test/list.m3u8'},
+            ],
+          },
+        },
+      });
+
+      expect(qualities.single.selectionId, '超清');
+      expect(qualities.single.quality, '超清');
+      expect(qualities.single.data, ['https://cdn.test/list.flv', 'https://cdn.test/list.m3u8']);
     });
 
     test('does not expose Douyin audio-only renditions as video quality choices', () {
