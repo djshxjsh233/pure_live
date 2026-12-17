@@ -38,6 +38,17 @@ class DouyuSite
     return value != null && value > 0 ? value : null;
   }
 
+  /// Anonymous/overseas ws CDN lines carry `expire=300`: the CDN closes the
+  /// stream on a short lease. Rewriting to `expire=0` keeps the session open;
+  /// non-ws lines and other lease values are left untouched.
+  @visibleForTesting
+  static String patchAnonymousLease(String url) {
+    if (url.contains('expire=300') && url.contains('fcdn=ws')) {
+      return url.replaceFirst('expire=300', 'expire=0');
+    }
+    return url;
+  }
+
   static void _rememberIssued(String url, DateTime at) {
     if (_expireSeconds(url) == null) return;
     _issuedAt.remove(url);
@@ -313,7 +324,7 @@ class DouyuSite
     final appliedRate = rawRate is num && rawRate.isFinite && rawRate == rawRate.roundToDouble()
         ? rawRate.toInt()
         : int.tryParse(rawRate?.toString().trim() ?? '');
-    final url = parsePlayUrl(playData);
+    final url = patchAnonymousLease(parsePlayUrl(playData));
     _rememberIssued(url, issuedAt);
     return LivePlayUrlResolution(
       urls: List<String>.unmodifiable([url]),
