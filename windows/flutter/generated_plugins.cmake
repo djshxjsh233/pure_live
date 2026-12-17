@@ -12,12 +12,12 @@ list(APPEND FLUTTER_PLUGIN_LIST
   dynamic_color
   flutter_acrylic
   flutter_inappwebview_windows
-  media_kit_video
   permission_handler_windows
   screen_retriever_windows
-  share_plus
   url_launcher_windows
+  share_plus
   volume_controller
+  media_kit_video
   window_manager
   windows_single_instance
 )

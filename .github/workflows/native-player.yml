@@ -150,7 +150,7 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8118" evidence/version-overlay.txt
+            grep -q "versionCode=8119" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
@@ -168,6 +168,11 @@ jobs:
             adb exec-out screencap -p > evidence/03b-douyu-room.png
             adb shell input keyevent 4
             sleep 3
+            adb shell input tap 810 650; sleep 14; adb exec-out screencap -p > evidence/douyu-room2-a.png; sleep 6; adb exec-out screencap -p > evidence/douyu-room2-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1150; sleep 14; adb exec-out screencap -p > evidence/douyu-room3-a.png; sleep 6; adb exec-out screencap -p > evidence/douyu-room3-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 810 1150; sleep 14; adb exec-out screencap -p > evidence/douyu-room4-a.png; sleep 6; adb exec-out screencap -p > evidence/douyu-room4-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1650; sleep 14; adb exec-out screencap -p > evidence/douyu-room5-a.png; sleep 6; adb exec-out screencap -p > evidence/douyu-room5-b.png; adb shell input keyevent 4; sleep 3
+            python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/douyu-room*-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print('douyu extra rooms screenshot pairs differing: %d/%d'%(diff,len(pairs))); open('evidence/douyu-frame-diff.txt','w').write(str(diff))"
             adb shell input tap 660 200
             sleep 10
             adb exec-out screencap -p > evidence/04-popular-huya.png
@@ -176,6 +181,11 @@ jobs:
             adb exec-out screencap -p > evidence/04b-huya-room.png
             adb shell input keyevent 4
             sleep 3
+            adb shell input tap 810 650; sleep 14; adb exec-out screencap -p > evidence/huya-room2-a.png; sleep 6; adb exec-out screencap -p > evidence/huya-room2-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1150; sleep 14; adb exec-out screencap -p > evidence/huya-room3-a.png; sleep 6; adb exec-out screencap -p > evidence/huya-room3-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 810 1150; sleep 14; adb exec-out screencap -p > evidence/huya-room4-a.png; sleep 6; adb exec-out screencap -p > evidence/huya-room4-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1650; sleep 14; adb exec-out screencap -p > evidence/huya-room5-a.png; sleep 6; adb exec-out screencap -p > evidence/huya-room5-b.png; adb shell input keyevent 4; sleep 3
+            python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/huya-room*-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print('huya extra rooms screenshot pairs differing: %d/%d'%(diff,len(pairs))); open('evidence/huya-frame-diff.txt','w').write(str(diff))"
             echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "Douyin" || adb shell input tap 735 200
             sleep 10
             adb exec-out screencap -p > evidence/05-popular-douyin.png
@@ -234,11 +244,40 @@ jobs:
             adb exec-out screencap -p > evidence/06b-kuaishou-room.png
             adb shell input keyevent 4
             sleep 3
+            adb shell input tap 810 650; sleep 14; adb exec-out screencap -p > evidence/kuaishou-room2-a.png; sleep 6; adb exec-out screencap -p > evidence/kuaishou-room2-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1150; sleep 14; adb exec-out screencap -p > evidence/kuaishou-room3-a.png; sleep 6; adb exec-out screencap -p > evidence/kuaishou-room3-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 810 1150; sleep 14; adb exec-out screencap -p > evidence/kuaishou-room4-a.png; sleep 6; adb exec-out screencap -p > evidence/kuaishou-room4-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1650; sleep 14; adb exec-out screencap -p > evidence/kuaishou-room5-a.png; sleep 6; adb exec-out screencap -p > evidence/kuaishou-room5-b.png; adb shell input keyevent 4; sleep 3
+            python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/kuaishou-room*-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print('kuaishou extra rooms screenshot pairs differing: %d/%d'%(diff,len(pairs))); open('evidence/kuaishou-frame-diff.txt','w').write(str(diff))"
             adb shell input swipe 250 200 900 200 300
             sleep 2
             adb shell input tap 285 200
             sleep 8
             adb exec-out screencap -p > evidence/07-back-bilibili.png
+            adb shell input tap 810 650; sleep 14; adb exec-out screencap -p > evidence/bilibili-room2-a.png; sleep 6; adb exec-out screencap -p > evidence/bilibili-room2-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1150; sleep 14; adb exec-out screencap -p > evidence/bilibili-room3-a.png; sleep 6; adb exec-out screencap -p > evidence/bilibili-room3-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 810 1150; sleep 14; adb exec-out screencap -p > evidence/bilibili-room4-a.png; sleep 6; adb exec-out screencap -p > evidence/bilibili-room4-b.png; adb shell input keyevent 4; sleep 3
+            adb shell input tap 270 1650; sleep 14; adb exec-out screencap -p > evidence/bilibili-room5-a.png; sleep 6; adb exec-out screencap -p > evidence/bilibili-room5-b.png; adb shell input keyevent 4; sleep 3
+            python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/bilibili-room*-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print('bilibili extra rooms screenshot pairs differing: %d/%d'%(diff,len(pairs))); open('evidence/bilibili-frame-diff.txt','w').write(str(diff))"
+            adb shell input tap 270 650
+            sleep 14
+            adb shell input tap 865 205
+            sleep 2
+            adb exec-out screencap -p > evidence/07b-bilibili-favorited.png
+            adb shell input tap 810 1300
+            sleep 6
+            adb exec-out screencap -p > evidence/07c-fullscreen-landscape.png
+            adb shell input swipe 2100 800 2100 300 400
+            sleep 2
+            adb exec-out screencap -p > evidence/07d-fullscreen-volume-gesture.png
+            adb shell input swipe 300 300 300 800 400
+            sleep 2
+            adb exec-out screencap -p > evidence/07e-fullscreen-brightness-gesture.png
+            adb shell input keyevent 4
+            sleep 4
+            adb exec-out screencap -p > evidence/07f-after-fullscreen-exit.png
+            adb shell input keyevent 4
+            sleep 3
             adb shell input tap 270 650
             sleep 20
             adb exec-out screencap -p > evidence/08-room-playing-0s.png
@@ -260,12 +299,26 @@ jobs:
             adb shell input keyevent 4
             sleep 4
             adb exec-out screencap -p > evidence/10-back-to-list.png
-            adb shell input tap 675 2215
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "Areas" "分区" || adb shell input tap 900 2215
             sleep 8
             adb exec-out screencap -p > evidence/11-areas.png
-            adb shell input tap 135 2215
-            sleep 5
+            adb shell input tap 270 650
+            sleep 8
+            adb exec-out screencap -p > evidence/11b-area-rooms.png
+            adb shell input tap 270 650
+            sleep 14
+            adb exec-out screencap -p > evidence/11c-area-room-play.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input keyevent 4
+            sleep 3
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "Favorites" "关注" || adb shell input tap 180 2215
+            sleep 8
             adb exec-out screencap -p > evidence/12-favorites-no-update-dialog.png
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml evidence/ui-favorites.xml || true
+            grep -o 'text="[^"]*"' evidence/ui-favorites.xml | head -30 > evidence/ui-favorites-texts.txt || true
+            cat evidence/ui-favorites-texts.txt || true
             adb shell input tap 985 210
             sleep 2
             adb shell input tap 800 365
@@ -337,9 +390,21 @@ jobs:
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 12
             adb exec-out screencap -p > evidence/12j-relaunch-home.png
-            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "菜单" "Menu" || adb shell input tap 70 205
+            adb shell input swipe 5 1200 650 1200 350
             sleep 3
             adb exec-out screencap -p > evidence/12k-drawer.png
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml evidence/ui-drawer.xml || true
+            grep -o 'text="[^"]*"' evidence/ui-drawer.xml | head -40 > evidence/ui-drawer-texts.txt || true
+            cat evidence/ui-drawer-texts.txt || true
+            echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "Watch history" "History" "历史记录" "观看历史" || true
+            sleep 5
+            adb exec-out screencap -p > evidence/12l-history.png
+            adb shell input keyevent 4
+            sleep 3
+            adb shell input swipe 5 1200 650 1200 350
+            sleep 3
+            adb exec-out screencap -p > evidence/12m-drawer-again.png
             echo aW1wb3J0IG9zLCByZSwgc3lzCm9zLnN5c3RlbSgnYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKb3Muc3lzdGVtKCdhZGIgcHVsbCAvc2RjYXJkL3VpLnhtbCBldmlkZW5jZS91aS54bWwgPi9kZXYvbnVsbCAyPiYxJykKdCA9IG9wZW4oJ2V2aWRlbmNlL3VpLnhtbCcsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0naWdub3JlJykucmVhZCgpCmZvciBsYWJlbCBpbiBzeXMuYXJndlsxOl06CiAgICBtID0gcmUuc2VhcmNoKHInKD86dGV4dHxjb250ZW50LWRlc2MpPSInICsgcmUuZXNjYXBlKGxhYmVsKSArIHInIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJywgdCkKICAgIGlmIG06CiAgICAgICAgeCA9IChpbnQobS5ncm91cCgxKSkgKyBpbnQobS5ncm91cCgzKSkpIC8vIDIKICAgICAgICB5ID0gKGludChtLmdyb3VwKDIpKSArIGludChtLmdyb3VwKDQpKSkgLy8gMgogICAgICAgIG9zLnN5c3RlbShmJ2FkYiBzaGVsbCBpbnB1dCB0YXAge3h9IHt5fScpCiAgICAgICAgc3lzLmV4aXQoMCkKc3lzLmV4aXQoMSkK | base64 -d | python3 - "设置" "Settings" || adb shell input tap 220 300
             sleep 5
             adb exec-out screencap -p > evidence/13-settings-top.png
@@ -407,5 +472,5 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="每日官网最新稳定版同步：Flutter 3.50.3、AGP 9.5.3、Gradle 9.9.4、Media3 1.11.1、Kotlin 2.5.0 已是最新稳定；pure_live pub 依赖升至最新可解析稳定版（含 hashlib 2.4.2→4.2.3、brotli 0.6.0→1.0.0、syncfusion 34.2.9→35.2.17、open_filex 4.7.0→5.0.0、material_ui 1.4.0→1.14.0、hive_ce 2.20.0→2.25.0 等近百个包）。easy_refresh 4.0 上游要求 material_ui（本应用仍用 flutter/material，上游建议留在 3.5.x）、window_manager 0.7 改原生调用方式，这三个桌面/刷新包暂保留旧版并在 pubspec 注明。站点签名代码未改。固定签名不变，可直接覆盖安装保留数据。"
+          NOTES="闲时体验修复：竖屏直播间取流失败/未开播时，错误提示与重试按钮不再被底部弹幕面板遮挡下半截，完整可见可点；横屏布局不变。官网最新稳定版核对：Flutter 3.50.3、AGP 9.5.3、Gradle 9.9.4、Media3 1.11.1、NDK 30.0.16248370 均为最新稳定，无需升级。抖音取流顺序保持网页 HTML 优先、原 API 兜底，签名代码未改，libmpv 内核不变。固定签名不变，可直接覆盖安装保留数据。"
           gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber

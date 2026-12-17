@@ -87,31 +87,42 @@ class RoomLoadFailedWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded, color: Colors.white70, size: 36),
-            const SizedBox(height: 8),
-            Text(
-              (message != null && RegExp(r'[\u4e00-\u9fff]').hasMatch(message!))
-                  ? message!
-                  : i18n('get_room_info_failed_retry'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // In the adaptive portrait layout the interaction sheet overlays the
+        // lower 44% of this full-height frame; centering in the whole frame
+        // left the retry button half hidden behind the sheet.
+        final bottomInset = portraitSheetPlaceholderBottomInset(constraints.maxWidth, constraints.maxHeight);
+        return Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline_rounded, color: Colors.white70, size: 36),
+                  const SizedBox(height: 8),
+                  Text(
+                    (message != null && RegExp(r'[\u4e00-\u9fff]').hasMatch(message!))
+                        ? message!
+                        : i18n('get_room_info_failed_retry'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('room-load-retry'),
+                    onPressed: () => unawaited(onRetry()),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(i18n('retry')),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            FilledButton.tonalIcon(
-              key: const ValueKey('room-load-retry'),
-              onPressed: () => unawaited(onRetry()),
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(i18n('retry')),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

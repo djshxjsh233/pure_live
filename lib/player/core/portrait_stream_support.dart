@@ -20,6 +20,16 @@ enum PortraitFullscreenDisplayMode { complete, ambient, balanced, cover }
 
 enum PortraitDanmakuMode { followGlobal, upperQuarter, reduced, hidden }
 
+/// Bottom space a centered video placeholder must leave clear in a tall
+/// portrait frame. The adaptive portrait room layout overlays its interaction
+/// sheet on the lower edge of the full-height video (initial stop: 44% of the
+/// height), so content centered in the whole frame ends up half hidden behind
+/// the sheet. Landscape frames have no overlaying sheet and need no inset.
+double portraitSheetPlaceholderBottomInset(double width, double height) {
+  if (!width.isFinite || !height.isFinite || height <= width * 1.3) return 0;
+  return height * 0.44;
+}
+
 /// Evidence currently driving the effective video geometry.
 ///
 /// Decoder metadata is the fast default. A cached value may be shown while a

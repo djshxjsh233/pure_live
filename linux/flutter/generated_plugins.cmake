@@ -3,14 +3,14 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  app_links_linux
   charset_converter
   dynamic_color
   flutter_acrylic
-  gtk
-  media_kit_video
   screen_retriever_linux
   url_launcher_linux
   volume_controller
+  media_kit_video
   window_manager
 )
 

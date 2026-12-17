@@ -5,6 +5,7 @@ import 'package:pure_live/modules/live_play/dialogs/play_other.dart';
 import 'package:pure_live/modules/live_play/controllers/player_state.dart';
 import 'package:pure_live/modules/live_play/controllers/live_play_controller.dart';
 import 'package:pure_live/modules/live_play/widgets/video_player/video_controller_panel.dart';
+import 'package:pure_live/player/core/portrait_stream_support.dart';
 
 class NotLivingVideoWidget extends StatelessWidget {
   const NotLivingVideoWidget({super.key, required this.controller});
@@ -109,9 +110,21 @@ class NotLivingVideoWidget extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
           key: const ValueKey('offline-room-content-scroll'),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          // Keep the centered offline text clear of the portrait sheet that
+          // overlays the lower part of the full-height video frame.
+          padding: EdgeInsets.only(
+            top: 8,
+            bottom: 8 + portraitSheetPlaceholderBottomInset(constraints.maxWidth, constraints.maxHeight),
+          ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: (constraints.maxHeight - 16).clamp(0, double.infinity).toDouble()),
+            constraints: BoxConstraints(
+              minHeight:
+                  (constraints.maxHeight -
+                          16 -
+                          portraitSheetPlaceholderBottomInset(constraints.maxWidth, constraints.maxHeight))
+                      .clamp(0, double.infinity)
+                      .toDouble(),
+            ),
             child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
