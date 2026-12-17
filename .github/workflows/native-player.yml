@@ -150,7 +150,8 @@ jobs:
             adb install -r apk/emulator-overlay.apk | tee evidence/install-overlay.txt
             adb shell dumpsys package com.mystyle.purelive | grep -m1 versionCode | tee evidence/version-overlay.txt
             grep -q Success evidence/install-overlay.txt
-            grep -q "versionCode=8119" evidence/version-overlay.txt
+            FIRST_CODE=$(grep -o 'versionCode=[0-9]*' evidence/version-first.txt | head -1 | cut -d= -f2)
+            grep -q "versionCode=$((FIRST_CODE + 1))" evidence/version-overlay.txt
             adb logcat -c
             adb shell am start -n com.mystyle.purelive/.MainActivity
             sleep 25
