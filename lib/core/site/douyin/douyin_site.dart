@@ -148,7 +148,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       }
       if (foundFirstBrace && openBraces == 0) {
         String rawData = source.substring(startIndex, i + 1);
-        return rawData.replaceAll('\\"', '"').replaceAll(r'\\', r'\');
+        return rawData.replaceAll('\"', '"').replaceAll(r'\\', r'\');
       }
     }
     return '';
@@ -535,14 +535,14 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
   /// - [webRid] 直播间RID
   /// - 返回直播间信息
   Future<LiveRoom> getRoomDetailByWebRid(String webRid) async {
-    // Web-page (HTML) fetch first; the signed web API is only the fallback
-    // when the page payload cannot be parsed. Both paths return the same
-    // LiveRoom shape (stream_url envelope for qualities/lines, danmaku args
-    // carrying the cookie from getRequestHeaders), so swapping the order
-    // does not change downstream playback or danmaku handling.
-    return resolveRoomDetailHtmlFirst(
-      html: () => _getRoomDetailByWebRidHtml(webRid),
+    // Signed web API first; the web-page (HTML) scrape is only the fallback
+    // when the API payload cannot be returned or parsed. Both paths return
+    // the same LiveRoom shape (stream_url envelope for qualities/lines,
+    // danmaku args carrying the cookie from getRequestHeaders), so swapping
+    // the order does not change downstream playback or danmaku handling.
+    return resolveRoomDetailApiFirst(
       api: () => _getRoomDetailByWebRidApi(webRid),
+      html: () => _getRoomDetailByWebRidHtml(webRid),
       onRoundRetry: _refreshAnonymousCookie,
     );
   }
@@ -599,17 +599,17 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     return DouyinRoomFetchException(DouyinFetchFailureKind.unknown, '获取抖音直播间失败，请稍后重试');
   }
 
-  /// HTML-first resolution with API fallback and one bounded whole-round
-  /// retry. A single transient failure (HEAD hiccup, empty render data,
+  /// API-first resolution with HTML fallback and one bounded whole-round
+  /// retry. A single transient failure (signed API hiccup, empty render data,
   /// stale anonymous ttwid) used to black-screen the room; now both paths
   /// get a second round after a short backoff and a fresh anonymous
   /// cookie, each attempt is time-boxed, a live room without any playable
   /// stream counts as a failure instead of a black picture, and the final
   /// error is classified for the UI. Offline rooms return immediately.
   @visibleForTesting
-  static Future<LiveRoom> resolveRoomDetailHtmlFirst({
-    required Future<LiveRoom> Function() html,
+  static Future<LiveRoom> resolveRoomDetailApiFirst({
     required Future<LiveRoom> Function() api,
+    required Future<LiveRoom> Function() html,
     void Function(String message)? log,
     int maxRounds = 2,
     Duration retryDelay = const Duration(milliseconds: 900),
@@ -628,8 +628,8 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
         throw DouyinRoomFetchException(DouyinFetchFailureKind.empty, '抖音未返回可播放的直播流，请稍后重试');
       }
       emit('douyin fetch attempt=$round via $via ok');
-      if (round == 1 && via == 'html') emit('douyin fetch via html');
-      if (via == 'api') emit('douyin fetch via api');
+      if (round == 1 && via == 'api') emit('douyin fetch via api');
+      if (via == 'html') emit('douyin fetch via html');
       return room;
     }
 
@@ -641,20 +641,20 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
         if (retryDelay > Duration.zero) await Future<void>.delayed(retryDelay);
       }
       try {
-        return await attempt('html', html, round);
-      } catch (e) {
-        lastError = classifyFetchError(e);
-        CoreLog.error(e);
-        emit('douyin fetch attempt=$round via html fail reason=${lastError.reason}: $e');
-        if (!lastError.retryable) throw lastError;
-        emit('douyin fetch via html failed, falling back to api: $e');
-      }
-      try {
         return await attempt('api', api, round);
       } catch (e) {
         lastError = classifyFetchError(e);
         CoreLog.error(e);
         emit('douyin fetch attempt=$round via api fail reason=${lastError.reason}: $e');
+        if (!lastError.retryable) throw lastError;
+        emit('douyin fetch via api failed, falling back to html: $e');
+      }
+      try {
+        return await attempt('html', html, round);
+      } catch (e) {
+        lastError = classifyFetchError(e);
+        CoreLog.error(e);
+        emit('douyin fetch attempt=$round via html fail reason=${lastError.reason}: $e');
         if (!lastError.retryable) throw lastError;
       }
     }
@@ -916,12 +916,58 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
         ? rawStreamUrl['resolution_name'] as Map
         : const <dynamic, dynamic>{};
 
+    // Current web payloads also expose `pull_data.Flv` and `pull_data.Hls`
+    // arrays. Some rooms can omit the legacy per-quality maps while keeping
+    // these entries, so they are retained as additional line candidates.
+    final listUrlMap = <String, List<String>>{};
+    final listLabelMap = <String, String>{};
+    void collectPullList(dynamic list) {
+      if (list is! List) return;
+      for (final entry in list) {
+        if (entry is! Map) continue;
+        final key = entry['quality_name']?.toString().trim() ?? '';
+        final url = entry['url']?.toString().trim() ?? '';
+        if (key.isEmpty || url.isEmpty) continue;
+        final normalizedKey = key.toLowerCase();
+        listUrlMap.putIfAbsent(normalizedKey, () => <String>[]);
+        listLabelMap.putIfAbsent(normalizedKey, () => key);
+        _addPlayableUrl(listUrlMap[normalizedKey]!, url);
+      }
+    }
+
+    collectPullList(pullData is Map ? pullData['Flv'] : null);
+    collectPullList(pullData is Map ? pullData['Hls'] : null);
+
+    // `candidate_resolution` is the server's authoritative list of tiers the
+    // current room actually offers. Legacy pull maps can still carry a stale
+    // URL for a retired tier; without this gate such an entry renders as a
+    // selectable but dead quality button.
+    final candidateRaw = rawStreamUrl['candidate_resolution'];
+    final candidates = <String>{};
+    if (candidateRaw is List) {
+      for (final entry in candidateRaw) {
+        final value = entry.toString().trim().toLowerCase();
+        if (value.isNotEmpty) candidates.add(value);
+      }
+    }
+
+    // Map-scheme keys (FULL_HD1 / HD1 / SD1 / SD2 …) are gated against the
+    // candidate list. Option/stream-data aliases (hd / sd / ld / origin) are
+    // kept; their duplicate stream URLs are collapsed by the final dedup pass.
+    final sdkSchemeKeys = <String>{};
+    for (final key in flvMap.keys) {
+      sdkSchemeKeys.add(key.toString().trim().toLowerCase());
+    }
+    for (final key in hlsMap.keys) {
+      sdkSchemeKeys.add(key.toString().trim().toLowerCase());
+    }
+
     final descriptors = <String, Map<dynamic, dynamic>>{};
     for (final option in optionQualities) {
       final key = option['sdk_key']?.toString().trim() ?? '';
       if (key.isNotEmpty) descriptors.putIfAbsent(key.toLowerCase(), () => option);
     }
-    for (final key in <dynamic>{...decodedStreams.keys, ...flvMap.keys, ...hlsMap.keys}) {
+    for (final key in <dynamic>{...decodedStreams.keys, ...flvMap.keys, ...hlsMap.keys, ...listUrlMap.keys}) {
       final text = key?.toString().trim() ?? '';
       if (text.isNotEmpty) {
         descriptors.putIfAbsent(text.toLowerCase(), () => <dynamic, dynamic>{'sdk_key': text});
@@ -932,6 +978,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     for (final entry in descriptors.entries) {
       final key = entry.key;
       final descriptor = entry.value;
+      if (candidates.isNotEmpty && sdkSchemeKeys.contains(key) && !candidates.contains(key)) continue;
       final urls = <String>[];
       final stream = _caseInsensitiveMapValue(decodedStreams, key);
       final main = stream is Map ? stream['main'] : null;
@@ -941,6 +988,12 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       }
       _addPlayableUrl(urls, _caseInsensitiveMapValue(flvMap, key));
       _addPlayableUrl(urls, _caseInsensitiveMapValue(hlsMap, key));
+      final listUrls = listUrlMap[key];
+      if (listUrls != null) {
+        for (final url in listUrls) {
+          _addPlayableUrl(urls, url);
+        }
+      }
       if (urls.isEmpty) continue;
       // Douyin may publish an `ao` entry beside its video renditions. It is
       // an audio-only pull URL (`only_audio=1`), not a selectable video
@@ -950,6 +1003,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
 
       final configuredName = descriptor['name']?.toString().trim() ?? '';
       final resolutionName = _caseInsensitiveMapValue(resolutionNames, key)?.toString().trim() ?? '';
+      final pullListName = listLabelMap[key] ?? '';
       final sdkParams = _decodeSdkParams(main is Map ? main['sdk_params'] : null);
       final bitRate =
           int.tryParse(descriptor['v_bit_rate']?.toString() ?? '') ??
@@ -975,6 +1029,8 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
                 ? configuredName
                 : resolutionName.isNotEmpty
                 ? resolutionName
+                : pullListName.isNotEmpty
+                ? pullListName
                 : key,
             id: key,
             bitrate: bitRate,
