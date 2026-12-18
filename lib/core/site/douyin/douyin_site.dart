@@ -65,10 +65,20 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     "Authority": kDefaultAuthority,
     "Referer": kDefaultReferer,
     "User-Agent": DouyinRequestParams.kDefaultUserAgent,
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
   };
 
-  Future<Map<String, dynamic>> getRequestHeaders() async {
+  Future<Map<String, dynamic>> getRequestHeaders({bool forceAnonymous = false}) async {
     try {
+      if (forceAnonymous) {
+        // Bypass a possibly stale login cookie without deleting it: a
+        // flagged/expired session makes Douyin answer HTTP 444 (nginx
+        // no-response risk control) while a fresh anonymous ttwid works.
+        final fresh = await _fetchAnonymousCookie();
+        if (fresh.isNotEmpty) return {...headers, "cookie": fresh};
+        return Map<String, dynamic>.from(headers);
+      }
       if (cookie.isNotEmpty) {
         return {...headers, "cookie": cookie};
       } else if (SettingsService.to.cookieManager.douyinCookie.v.isNotEmpty) {
@@ -568,10 +578,12 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     }
     if (error is HttpError && error.statusCode != 0) {
       final code = error.statusCode;
-      if (code == 401 || code == 403 || code == 429) {
+      if (code == 401 || code == 403 || code == 429 || code == 444) {
+        // 444 is Douyin/nginx risk control closing the request with no
+        // body, commonly a flagged VPN/proxy IP or a stale login cookie.
         return DouyinRoomFetchException(
           DouyinFetchFailureKind.riskControl,
-          '抖音拒绝了请求（可能触发风控），请稍后重试或在设置中登录抖音后重试',
+          '抖音风控拦截（HTTP $code），请关掉 VPN/代理或重新登录抖音后重试',
           detail: '$code',
         );
       }
@@ -798,20 +810,39 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     return dyCookie;
   }
 
-  /// 通过webRid获取直播间Web信息
-  /// - [webRid] 直播间RID
-  Future<Map> _getRoomDataByHtml(String webRid) async {
-    var dyCookie = await _getWebCookie(webRid);
-    var result = await HttpClient.instance.getText(
+  Future<String> _getRoomHtmlOnce(String webRid, {required bool anonymous}) async {
+    final headCookie = await _getWebCookie(webRid);
+    final base = await getRequestHeaders(forceAnonymous: anonymous);
+    final merged = <String>{
+      if (headCookie.isNotEmpty) headCookie.replaceAll(RegExp(r';+$'), ''),
+      if ((base['cookie']?.toString() ?? '').isNotEmpty) base['cookie'].toString(),
+    }.join('; ');
+    return HttpClient.instance.getText(
       "https://live.douyin.com/$webRid",
       queryParameters: {},
       header: {
         "Authority": kDefaultAuthority,
-        "Referer": kDefaultReferer,
-        "Cookie": dyCookie,
+        "Referer": "https://live.douyin.com/$webRid",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        if (merged.isNotEmpty) "Cookie": merged,
         "User-Agent": DouyinRequestParams.kDefaultUserAgent,
       },
     );
+  }
+
+  /// 通过webRid获取直播间Web信息
+  /// - [webRid] 直播间RID
+  Future<Map> _getRoomDataByHtml(String webRid) async {
+    String result;
+    try {
+      result = await _getRoomHtmlOnce(webRid, anonymous: false);
+    } catch (e) {
+      final code = e is HttpError ? e.statusCode : 0;
+      if (code != 444 && code != 403 && code != 429) rethrow;
+      CoreLog.d('douyin fetch via html retry anonymous reason=http$code');
+      result = await _getRoomHtmlOnce(webRid, anonymous: true);
+    }
 
     var renderData = RegExp(r'\{\\"state\\":\{\\"appStore.*?\]\\n').firstMatch(result)?.group(0) ?? "";
     if (renderData.isEmpty) {
@@ -829,7 +860,23 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
   /// 通过webRid获取直播间Web信息
   /// - [webRid] 直播间RID
   Future<Map> _getRoomDataByApi(String webRid) async {
-    var requestHeader = await getRequestHeaders();
+    try {
+      return await _getRoomDataByApiOnce(webRid, await getRequestHeaders());
+    } catch (e) {
+      final classified = classifyFetchError(e);
+      final code = e is HttpError ? e.statusCode : 0;
+      // A stale login cookie or flagged session answers 444/403/429 or an
+      // empty body; one bounded retry with a fresh anonymous ttwid (login
+      // cookie kept untouched) recovers rooms the HTML path also 444s on.
+      if (code == 444 || code == 403 || code == 429 || classified.kind == DouyinFetchFailureKind.empty) {
+        CoreLog.d('douyin fetch via api retry anonymous reason=${classified.reason}');
+        return _getRoomDataByApiOnce(webRid, await getRequestHeaders(forceAnonymous: true));
+      }
+      rethrow;
+    }
+  }
+
+  Future<Map> _getRoomDataByApiOnce(String webRid, Map<String, dynamic> requestHeader) async {
     var queryParams = {
       'app_name': 'douyin_web',
       'enter_from': 'web_live',

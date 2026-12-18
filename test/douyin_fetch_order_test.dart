@@ -169,6 +169,10 @@ void main() {
       expect(DouyinSite.classifyFetchError(HttpError('x', statusCode: 502)).reason, 'http502');
       expect(DouyinSite.classifyFetchError(const FormatException('bad')).kind, DouyinFetchFailureKind.empty);
       expect(DouyinSite.classifyFetchError(StateError('code 2483')).kind, DouyinFetchFailureKind.riskControl);
+      final risk444 = DouyinSite.classifyFetchError(HttpError('x', statusCode: 444));
+      expect(risk444.kind, DouyinFetchFailureKind.riskControl);
+      expect(risk444.reason, 'risk444');
+      expect(risk444.toString(), contains('VPN'));
     });
   });
 }
