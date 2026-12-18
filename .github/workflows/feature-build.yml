@@ -1498,12 +1498,14 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
-          RELEASE_DESCRIPTION: Media3 原生内核 + mpv 兜底；移除 ijk/exo/fvp、录制与上游更新推送；瘦身。
           BUILD_COMMIT: ${{ github.sha }}
           BUILD_EVENT: ${{ github.event_name }}
           BUILD_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then CHANGES=$(git log --pretty='- %s' "$PREV_TAG"..HEAD); else CHANGES=$(git log -5 --pretty='- %s'); fi
+          [ -n "$CHANGES" ] || CHANGES=$(git log -1 --pretty='- %s')
 
           cat << EOF > release_body.txt
 
@@ -1549,7 +1551,7 @@ jobs:
 
           ### 📝 本次更新
 
-          $RELEASE_DESCRIPTION
+          $CHANGES
 
           ### 🔧 构建信息
 

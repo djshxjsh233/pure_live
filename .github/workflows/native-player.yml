@@ -492,6 +492,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           name: pure-live-release-apk
@@ -505,5 +508,11 @@ jobs:
           APK=$(basename release/PureLive-*-android-arm64-v8a-release.apk)
           VERSION=${APK#PureLive-}; VERSION=${VERSION%-android-arm64-v8a-release.apk}
           TAG="v$VERSION"
-          NOTES="闲时体验修复：竖屏直播间取流失败/未开播时，错误提示与重试按钮不再被底部弹幕面板遮挡下半截，完整可见可点；横屏布局不变。官网最新稳定版核对：Flutter 3.50.3、AGP 9.5.3、Gradle 9.9.4、Media3 1.11.1、NDK 30.0.16248370 均为最新稳定，无需升级。抖音取流顺序保持网页 HTML 优先、原 API 兜底，签名代码未改，libmpv 内核不变。固定签名不变，可直接覆盖安装保留数据。"
-          gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then CHANGES=$(git log --pretty='- %s' "$PREV_TAG"..HEAD); else CHANGES=$(git log -5 --pretty='- %s'); fi
+          [ -n "$CHANGES" ] || CHANGES=$(git log -1 --pretty='- %s')
+          NOTES="本次更新：
+          $CHANGES
+
+          抖音取流顺序：API 优先、HTML 兜底。固定签名不变，可直接覆盖安装保留数据。"
+          gh release create "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --title "PureLive ${VERSION%-*} (${VERSION##*-})" --notes "$NOTES" || { gh release edit "$TAG" --repo ${{ github.repository }} --notes "$NOTES"; gh release upload "$TAG" "release/$APK" "release/$APK.sha256" --repo ${{ github.repository }} --clobber; }
