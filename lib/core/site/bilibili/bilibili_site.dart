@@ -32,7 +32,6 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
   static String buvid3 = "";
   static String buvid4 = "";
   static Future<Map>? _buvidRequest;
-  String accessId = "";
 
   Future<Map<String, String>> getHeader() async {
     final storedCookie = cookie;
@@ -94,38 +93,60 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
 
   @override
   Future<List<LiveRoom>> getCategoryRooms(LiveArea category, {int page = 1, int pageSize = 30}) async {
-    try {
-      const baseUrl = "https://api.live.bilibili.com/xlive/web-interface/v1/second/getList";
-      var url =
-          "$baseUrl?platform=web&parent_area_id=${category.areaType}&area_id=${category.areaId}&sort_type=online&page=$page&w_webid=${await getAccessId()}";
+    // The WBI-signed second/getList endpoint now answers -352 (risk-control
+    // login wall) for anonymous and buvid requests alike, while the unsigned
+    // room/v3/area/getRoomList endpoint (same one the native app uses) still
+    // returns the category rooms. Field names are compatible.
+    final result = await HttpClient.instance.getJson(
+      "https://api.live.bilibili.com/room/v3/area/getRoomList",
+      queryParameters: {
+        "platform": "web",
+        "parent_area_id": category.areaType,
+        "area_id": category.areaId,
+        "sort_type": "online",
+        "page": page,
+        "page_size": pageSize.clamp(1, 30),
+      },
+      header: await getHeader(),
+    );
+    final rooms = parseCategoryRooms(result);
+    debugPrint(
+      'bilibili categoryRooms via room/v3 area=${category.areaId} page=$page rooms=${rooms.length}',
+    );
+    return rooms;
+  }
 
-      var queryParams = await getWbiSign(url);
-      var result = await HttpClient.instance.getJson(baseUrl, queryParameters: queryParams, header: await getHeader());
-      if (result["code"] == -352) {
-        throw Exception(result);
-      }
-      var items = <LiveRoom>[];
-      for (var item in result["data"]["list"]) {
-        var roomItem = LiveRoom(
-          roomId: item["roomid"].toString(),
-          title: item["title"].toString(),
-          cover: "${item["cover"]}@400w.jpg",
-          nick: item["uname"].toString(),
-          avatar: item["face"].toString(),
-          watching: item["online"].toString(),
-          popularity: item["online"].toString(),
-          audienceMetricType: AudienceMetricType.popularity,
-          liveStatus: LiveStatus.live,
-          area: item["area_name"].toString(),
-          status: true,
-          platform: Sites.bilibiliSite,
-        );
-        items.add(roomItem);
-      }
-      return sortRoomsByPopularity(items);
-    } catch (e) {
-      throw Exception(e.toString());
+  static List<LiveRoom> parseCategoryRooms(dynamic response) {
+    if (response is! Map) throw const FormatException('Bilibili response is not an object');
+    if (response['code'] != 0) {
+      throw StateError('Bilibili category API code=${response['code']}: ${response['message']}');
     }
+    final data = response['data'];
+    final rawList = data is Map ? data['list'] : null;
+    if (rawList is! List) throw const FormatException('Bilibili category list is missing');
+    final rooms = rawList
+        .whereType<Map>()
+        .map((raw) {
+          final item = Map<String, dynamic>.from(raw);
+          final cover = normalizeNetworkImageUrl(item['cover']?.toString());
+          return LiveRoom(
+            roomId: item['roomid']?.toString() ?? '',
+            title: item['title']?.toString() ?? '',
+            cover: cover.isEmpty ? '' : '$cover@400w.jpg',
+            nick: item['uname']?.toString() ?? '',
+            avatar: normalizeNetworkImageUrl(item['face']?.toString()),
+            watching: item['online']?.toString() ?? '',
+            popularity: item['online']?.toString() ?? '',
+            audienceMetricType: AudienceMetricType.popularity,
+            liveStatus: LiveStatus.live,
+            area: item['area_name']?.toString() ?? '',
+            status: true,
+            platform: Sites.bilibiliSite,
+          );
+        })
+        .where((room) => room.roomId?.isNotEmpty == true)
+        .toList(growable: false);
+    return sortRoomsByPopularity(rooms);
   }
 
   @override
@@ -850,21 +871,6 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     }
   }
 
-  Future<String> getAccessId() async {
-    if (accessId.isNotEmpty) {
-      return accessId;
-    }
-
-    // 获取 access_id
-    var resp = await HttpClient.instance.getText(
-      "https://live.bilibili.com/lol",
-      queryParameters: {},
-      header: await getHeader(),
-    );
-    var id = RegExp(r'"access_id":"(.*?)"').firstMatch(resp)?.group(1)?.replaceAll("\\", "");
-    accessId = id ?? "";
-    return accessId;
-  }
 }
 
 class _BilibiliStreamCandidate {
