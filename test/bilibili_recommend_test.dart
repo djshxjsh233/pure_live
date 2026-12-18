@@ -72,6 +72,42 @@ void main() {
     });
   });
 
+  group('Bilibili category room parsing', () {
+    test('parses room/v3/area/getRoomList response sorted by online', () {
+      final rooms = BiliBiliSite.parseCategoryRooms({
+        'code': 0,
+        'data': {
+          'list': [
+            {
+              'roomid': 11,
+              'title': '低热度',
+              'cover': 'https://i0.hdslb.com/bfs/live/a.jpg',
+              'uname': '主播甲',
+              'face': '//i0.hdslb.com/bfs/face/a.jpg',
+              'online': 100,
+              'area_name': '英雄联盟',
+            },
+            {
+              'roomid': 12,
+              'title': '高热度',
+              'cover': 'https://i0.hdslb.com/bfs/live/b.jpg',
+              'uname': '主播乙',
+              'online': 9999,
+              'area_name': '英雄联盟',
+            },
+          ],
+        },
+      });
+      expect(rooms.map((room) => room.roomId), <String>['12', '11']);
+      expect(rooms.first.area, '英雄联盟');
+      expect(rooms.last.avatar, startsWith('https://'));
+    });
+
+    test('surfaces risk-control rejection instead of empty list', () {
+      expect(() => BiliBiliSite.parseCategoryRooms({'code': -352, 'message': '-352'}), throwsStateError);
+    });
+  });
+
   group('Bilibili room metadata parsing', () {
     test('accepts a complete signed response', () {
       final data = BiliBiliSite.parseRoomInfoResponse({
