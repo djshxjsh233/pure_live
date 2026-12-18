@@ -7,11 +7,62 @@ import 'package:pure_live/common/utils/hive_pref_util.dart';
 import 'package:pure_live/common/services/settings/exit_settings_controller.dart';
 import 'package:pure_live/modules/account/bilibili/web_login_controller.dart';
 
+/// Window operations the desktop exit flow needs.
+///
+/// window_manager 0.7 moved the 0.5.x API onto nativeapi (FFI), so unit
+/// tests can no longer stub it through the old `window_manager` method
+/// channel; calling it in a test host without a display crashes the
+/// tester. Production delegates to [windowManager] unchanged, tests
+/// substitute a recording fake via [Utils.debugWindowActionsOverride].
+abstract interface class DesktopWindowActions {
+  Future<bool> isVisible();
+  Future<void> hide();
+  Future<bool> isPreventClose();
+  Future<void> setPreventClose(bool preventClose);
+  Future<void> destroy();
+  Future<void> show();
+  Future<void> focus();
+  Future<void> minimize();
+}
+
+class _NativeDesktopWindowActions implements DesktopWindowActions {
+  const _NativeDesktopWindowActions();
+
+  @override
+  Future<bool> isVisible() => windowManager.isVisible();
+
+  @override
+  Future<void> hide() => windowManager.hide();
+
+  @override
+  Future<bool> isPreventClose() => windowManager.isPreventClose();
+
+  @override
+  Future<void> setPreventClose(bool preventClose) => windowManager.setPreventClose(preventClose);
+
+  @override
+  Future<void> destroy() => windowManager.destroy();
+
+  @override
+  Future<void> show() => windowManager.show();
+
+  @override
+  Future<void> focus() => windowManager.focus();
+
+  @override
+  Future<void> minimize() => windowManager.minimize();
+}
+
 class Utils {
   static DateFormat dateFormat = DateFormat("MM-dd HH:mm");
   static DateFormat dateFormatWithYear = DateFormat("yyyy-MM-dd HH:mm");
   static DateFormat timeFormat = DateFormat("HH:mm:ss");
   static Future<bool>? _activeExitFlow;
+
+  @visibleForTesting
+  static DesktopWindowActions? debugWindowActionsOverride;
+
+  static DesktopWindowActions get _window => debugWindowActionsOverride ?? const _NativeDesktopWindowActions();
 
   static Future<void> exitDesktopApplication() async {
     if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) return;
@@ -23,7 +74,7 @@ class Utils {
     }
     bool? wasVisible;
     try {
-      wasVisible = await windowManager.isVisible();
+      wasVisible = await _window.isVisible();
     } catch (e) {
       debugPrint('窗口可见状态读取失败: $e');
     }
@@ -33,10 +84,10 @@ class Utils {
     BiliBiliWebLoginController? webLoginController;
     bool? webViewWasVisible;
     try {
-      await windowManager.hide();
+      await _window.hide();
       windowHidden = true;
-      if (await windowManager.isPreventClose()) {
-        await windowManager.setPreventClose(false);
+      if (await _window.isPreventClose()) {
+        await _window.setPreventClose(false);
         preventCloseChanged = true;
       }
       if (Get.isRegistered<BiliBiliWebLoginController>()) {
@@ -50,7 +101,7 @@ class Utils {
       } catch (e) {
         debugPrint('托盘注销超时: $e');
       }
-      await windowManager.destroy().timeout(const Duration(seconds: 2));
+      await _window.destroy().timeout(const Duration(seconds: 2));
     } catch (e) {
       debugPrint('桌面退出操作失败: $e');
       if (webLoginController != null && webViewWasVisible != null) {
@@ -58,15 +109,15 @@ class Utils {
       }
       if (preventCloseChanged) {
         try {
-          await windowManager.setPreventClose(true);
+          await _window.setPreventClose(true);
         } catch (restoreError) {
           debugPrint('窗口关闭拦截恢复失败: $restoreError');
         }
       }
       if (windowHidden && wasVisible != false) {
         try {
-          await windowManager.show();
-          await windowManager.focus();
+          await _window.show();
+          await _window.focus();
         } catch (restoreError) {
           debugPrint('窗口可见状态恢复失败: $restoreError');
         }
@@ -97,12 +148,12 @@ class Utils {
     // macOS 上更符合习惯的是最小化到 Dock；直接 hide 在没有托盘/菜单栏入口时
     // 容易让用户误以为 App 退出。
     if (Platform.isMacOS) {
-      await windowManager.minimize();
+      await _window.minimize();
     } else {
-      if (await windowManager.isPreventClose()) {
-        await windowManager.hide();
+      if (await _window.isPreventClose()) {
+        await _window.hide();
       } else {
-        await windowManager.minimize();
+        await _window.minimize();
       }
     }
   }

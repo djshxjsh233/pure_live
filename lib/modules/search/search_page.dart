@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:pure_live/common/index.dart';
 import 'package:pure_live/modules/search/search_query.dart';
 import 'package:pure_live/modules/search/search_ranking.dart';

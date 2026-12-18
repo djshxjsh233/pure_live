@@ -3,7 +3,6 @@ import 'package:pure_live/modules/area_rooms/area_rooms_controller.dart';
 import 'package:pure_live/modules/area_rooms/widgets/area_sub_category_strip.dart';
 import 'package:pure_live/routes/app_navigation.dart';
 import 'package:pure_live/plugins/cache_manager.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:pure_live/common/widgets/keep_alive_wrapper.dart';
 

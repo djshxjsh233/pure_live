@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:pure_live/common/services/settings/exit_settings_controller.dart';
@@ -16,13 +15,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const windowChannel = MethodChannel('window_manager');
-  const trayChannel = MethodChannel('tray_manager');
   late Directory hiveDirectory;
   late Map<String, dynamic> english;
   late Map<String, dynamic> chinese;
   late ExitSettingsController exitSettings;
-  late List<MethodCall> windowCalls;
+  late _FakeDesktopWindowActions windowActions;
   bool preventClose = true;
   String? failingWindowMethod;
 
@@ -42,32 +39,17 @@ void main() {
     await HivePrefUtil.clear();
     exitSettings = Get.put(ExitSettingsController());
     Get.put<SettingsService>(_ExitSettingsService(exitSettings), permanent: true);
-    windowCalls = <MethodCall>[];
     preventClose = true;
     failingWindowMethod = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(windowChannel, (
-      call,
-    ) async {
-      windowCalls.add(call);
-      if (call.method == failingWindowMethod) {
-        throw PlatformException(code: 'fixture-failure', message: call.method);
-      }
-      return switch (call.method) {
-        'isVisible' => true,
-        'isMinimized' => false,
-        'isPreventClose' => preventClose,
-        _ => null,
-      };
-    });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      trayChannel,
-      (_) async => null,
+    windowActions = _FakeDesktopWindowActions(
+      preventClose: () => preventClose,
+      failingMethod: () => failingWindowMethod,
     );
+    Utils.debugWindowActionsOverride = windowActions;
   });
 
   tearDown(() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(windowChannel, null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(trayChannel, null);
+    Utils.debugWindowActionsOverride = null;
     Get.reset();
     await HivePrefUtil.flush();
   });
@@ -117,7 +99,7 @@ void main() {
     expect(await tester.runAsync(() => flow), isTrue);
     expect(exitSettings.dontAskExit.value, isTrue);
     expect(exitSettings.exitChoose.value, 'minimize');
-    expect(windowCalls.map((call) => call.method), containsAllInOrder(['isPreventClose', 'hide']));
+    expect(windowActions.calls, containsAllInOrder(['isPreventClose', 'hide']));
     expect(tester.takeException(), isNull);
   });
 
@@ -153,7 +135,7 @@ void main() {
     expect(exitSettings.dontAskExit.value, isFalse);
     expect(exitSettings.exitChoose.value, 'exit');
     expect(
-      windowCalls.map((call) => call.method),
+      windowActions.calls,
       containsAllInOrder([
         'isVisible',
         'hide',
@@ -161,7 +143,6 @@ void main() {
         'setPreventClose',
         'destroy',
         'setPreventClose',
-        'isMinimized',
         'show',
         'focus',
       ]),
@@ -187,7 +168,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(await tester.runAsync(() => first), isFalse);
     expect(await tester.runAsync(() => second), isFalse);
-    expect(windowCalls, isEmpty);
+    expect(windowActions.calls, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -199,7 +180,7 @@ void main() {
     _restoreSettingsRegistration(exitSettings);
 
     expect(await tester.runAsync(Utils.showExitDialog), isTrue);
-    expect(windowCalls.map((call) => call.method), containsAllInOrder(['isPreventClose', 'minimize']));
+    expect(windowActions.calls, containsAllInOrder(['isPreventClose', 'minimize']));
     expect(find.byType(AlertDialog), findsNothing);
   });
 }
@@ -281,4 +262,47 @@ class _ExitSettingsService extends SettingsService {
   // Test fixture intentionally skips production service registrations.
   // ignore: must_call_super
   void onInit() {}
+}
+
+/// Recording fake for the desktop window seam. window_manager 0.7 talks to
+/// nativeapi over FFI instead of the old method channel, so the exit flow
+/// is stubbed through [Utils.debugWindowActionsOverride].
+class _FakeDesktopWindowActions implements DesktopWindowActions {
+  _FakeDesktopWindowActions({required this.preventClose, required this.failingMethod});
+
+  final bool Function() preventClose;
+  final String? Function() failingMethod;
+  final List<String> calls = <String>[];
+
+  Future<T> _record<T>(String method, T value) async {
+    calls.add(method);
+    if (method == failingMethod()) {
+      throw StateError('fixture-failure: $method');
+    }
+    return value;
+  }
+
+  @override
+  Future<bool> isVisible() => _record('isVisible', true);
+
+  @override
+  Future<void> hide() => _record('hide', null);
+
+  @override
+  Future<bool> isPreventClose() => _record('isPreventClose', preventClose());
+
+  @override
+  Future<void> setPreventClose(bool preventClose) => _record('setPreventClose', null);
+
+  @override
+  Future<void> destroy() => _record('destroy', null);
+
+  @override
+  Future<void> show() => _record('show', null);
+
+  @override
+  Future<void> focus() => _record('focus', null);
+
+  @override
+  Future<void> minimize() => _record('minimize', null);
 }

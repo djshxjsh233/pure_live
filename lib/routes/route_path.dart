@@ -43,27 +43,8 @@ class RoutePath {
   /// 关于
   static const kAbout = "/about";
 
-  /// 版本历史记录
-
   /// 历史记录
   static const kHistory = "/history";
-
-  /// 捐赠
-  static const kDonate = "/donate";
-
-  /// 我的
-  static const kMine = "/mine";
-
-  /// 登陆
-  static const kSignIn = "/sign_in";
-
-  /// 登陆
-  static const kUserManage = "/user_manage";
-
-  /// 登陆
-  static const kUpdatePassword = "/update_password";
-
-  /// 弹幕过滤
 
   static const kSettingsDanmuShield = "/shield";
 
@@ -75,9 +56,6 @@ class RoutePath {
   static const kBiliBiliQRLogin = "/bilibili_qr_login";
 
   static const kBiliBiliWebLogin = "/bilibili_web_login";
-
-  /// webview
-  static const kWebview = "/webview_all";
 
   /// kToolbox
   static const kToolbox = "/tool_box";

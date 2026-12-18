@@ -605,8 +605,9 @@ class KuaishowSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     final pool = _searchPoolCache;
     final at = _searchPoolCachedAt;
     if (pool == null || at == null) return null;
-    if (DateTime.now().difference(at) > const Duration(seconds: 90))
+    if (DateTime.now().difference(at) > const Duration(seconds: 90)) {
       return null;
+    }
     return pool;
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:pure_live/modules/favorite/room_grid_view.dart';
 
 void main() {
@@ -49,13 +50,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
 
-    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    // easy_refresh 4.x indicators are material_ui widgets, not flutter/material.
+    expect(find.byType(material_ui.RefreshProgressIndicator), findsOneWidget);
 
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(refreshCount, 1, reason: 'a real drag, rather than a direct callback invocation, must arm refresh');
-    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    expect(find.byType(material_ui.RefreshProgressIndicator), findsOneWidget);
 
     refreshCompleter.complete();
     await tester.pump();
