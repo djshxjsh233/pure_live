@@ -24,9 +24,13 @@ import 'live_input_recipe.dart';
 /// [LivePlayQuality.selectionId] for platforms whose URL response has no
 /// separate acknowledgement.
 class LivePlayUrlResolution {
-  const LivePlayUrlResolution({required this.urls, this.appliedQualityData, this.qualityUnconfirmed = false})
-    : sourceQueryPolicies = const {},
-      inputRecipe = null;
+  const LivePlayUrlResolution({
+    required this.urls,
+    this.appliedQualityData,
+    this.qualityUnconfirmed = false,
+    this.lineCodecs = const {},
+  }) : sourceQueryPolicies = const {},
+       inputRecipe = null;
 
   /// An owned input is a real source but has no exportable media URL.
   const LivePlayUrlResolution.owned({
@@ -35,13 +39,15 @@ class LivePlayUrlResolution {
     this.qualityUnconfirmed = false,
   }) : inputRecipe = input,
        urls = const [],
-       sourceQueryPolicies = const {};
+       sourceQueryPolicies = const {},
+       lineCodecs = const {};
 
   LivePlayUrlResolution._({
     required this.urls,
     required this.sourceQueryPolicies,
     this.appliedQualityData,
     this.qualityUnconfirmed = false,
+    this.lineCodecs = const {},
   }) : inputRecipe = null;
 
   /// Policy-bearing sources are copied and validated together. Keys identify
@@ -51,6 +57,7 @@ class LivePlayUrlResolution {
     required Map<String, HlsSourceQueryPolicy> sourceQueryPolicies,
     Object? appliedQualityData,
     bool qualityUnconfirmed = false,
+    Map<String, LiveLineCodecInfo> lineCodecs = const {},
   }) {
     final normalized = normalizeResolvedPlayUrls(urls);
     final policies = <String, HlsSourceQueryPolicy>{};
@@ -66,6 +73,12 @@ class LivePlayUrlResolution {
       sourceQueryPolicies: Map.unmodifiable(policies),
       appliedQualityData: appliedQualityData,
       qualityUnconfirmed: qualityUnconfirmed,
+      // Codec evidence is keyed by exact signed URL like the policies;
+      // entries for lines that did not survive normalization are dropped.
+      lineCodecs: Map.unmodifiable({
+        for (final entry in lineCodecs.entries)
+          if (normalized.contains(entry.key) && !entry.value.isEmpty) entry.key: entry.value,
+      }),
     );
   }
 
@@ -76,6 +89,7 @@ class LivePlayUrlResolution {
           sourceQueryPolicies: sourceQueryPolicies,
           appliedQualityData: appliedQualityData,
           qualityUnconfirmed: qualityUnconfirmed,
+          lineCodecs: lineCodecs,
         );
 
   final List<String> urls;
@@ -84,6 +98,13 @@ class LivePlayUrlResolution {
   bool get hasSources => lineCount > 0;
   final Object? appliedQualityData;
   final Map<String, HlsSourceQueryPolicy> sourceQueryPolicies;
+
+  /// Per-line server codec/container evidence keyed by exact URL, for
+  /// adapters that only learn codec+format while resolving lines
+  /// (Bilibili `codec_name`+`format_name`). Merged onto the applied
+  /// quality by [resolveAppliedPlayQuality] so it travels with the
+  /// selection the player opens.
+  final Map<String, LiveLineCodecInfo> lineCodecs;
 
   /// An adapter expected an acknowledgement but the response did not contain a
   /// usable one. False preserves the legacy contract for platforms with no ack.
@@ -108,9 +129,9 @@ LivePlayQuality resolveAppliedPlayQuality({
       }
     }
   }
-  return (matched ?? requested).withPlaybackUnconfirmed(
-    resolution.qualityUnconfirmed || (appliedId != null && matched == null),
-  );
+  return (matched ?? requested)
+      .withLineCodecs(resolution.lineCodecs)
+      .withPlaybackUnconfirmed(resolution.qualityUnconfirmed || (appliedId != null && matched == null));
 }
 
 /// Removes blank and duplicate lines while preserving platform priority.

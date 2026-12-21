@@ -124,7 +124,7 @@ List<LivePlayQuality> normalizePlayQualities(Iterable<LivePlayQuality> qualities
     final label = quality.quality.trim();
     if (labelCounts[label] == 1) return quality;
     final ordinal = labelOrdinals.update(label, (value) => value + 1, ifAbsent: () => 1);
-    return LivePlayQuality(quality: '$label $ordinal', id: quality.id, data: quality.data, sort: quality.sort);
+    return quality.renamed('$label $ordinal');
   });
   return List<LivePlayQuality>.unmodifiable(result);
 }

@@ -3,6 +3,8 @@ import 'package:pure_live/pkg/tars/codec/tars_displayer.dart';
 import 'package:pure_live/pkg/tars/codec/tars_input_stream.dart';
 import 'package:pure_live/pkg/tars/codec/tars_output_stream.dart';
 
+/// Official web `UserId`: lUid(0), sGuid(1), sToken(2), sHuYaUA(3),
+/// sCookie(4), iTokenType(5). No further tags exist in the bundle.
 class HuyaUserId extends TarsStruct {
   int lUid = 0;
   String sGuid = "";
@@ -10,8 +12,6 @@ class HuyaUserId extends TarsStruct {
   String sHuYaUA = "";
   String sCookie = "";
   int iTokenType = 0;
-  String sDeviceInfo = "";
-  String sQIMEI = "";
 
   @override
   void readFrom(TarsInputStream tarsInputStream) {
@@ -21,8 +21,6 @@ class HuyaUserId extends TarsStruct {
     sHuYaUA = tarsInputStream.read(sHuYaUA, 3, false);
     sCookie = tarsInputStream.read(sCookie, 4, false);
     iTokenType = tarsInputStream.read(iTokenType, 5, false);
-    sDeviceInfo = tarsInputStream.read(sDeviceInfo, 6, false);
-    sQIMEI = tarsInputStream.read(sQIMEI, 7, false);
   }
 
   @override
@@ -33,8 +31,6 @@ class HuyaUserId extends TarsStruct {
     tarsOutputStream.write(sHuYaUA, 3);
     tarsOutputStream.write(sCookie, 4);
     tarsOutputStream.write(iTokenType, 5);
-    tarsOutputStream.write(sDeviceInfo, 6);
-    tarsOutputStream.write(sQIMEI, 7);
   }
 
   @override
@@ -45,9 +41,7 @@ class HuyaUserId extends TarsStruct {
       ..sToken = sToken
       ..sHuYaUA = sHuYaUA
       ..sCookie = sCookie
-      ..iTokenType = iTokenType
-      ..sDeviceInfo = sDeviceInfo
-      ..sQIMEI = sQIMEI;
+      ..iTokenType = iTokenType;
   }
 
   @override
@@ -59,22 +53,21 @@ class HuyaUserId extends TarsStruct {
     tarsDisplayer.DisplayString(sHuYaUA, "sHuYaUA");
     tarsDisplayer.DisplayString(sCookie, "sCookie");
     tarsDisplayer.DisplayInt(iTokenType, "iTokenType");
-    tarsDisplayer.DisplayString(sDeviceInfo, "sDeviceInfo");
-    tarsDisplayer.DisplayString(sQIMEI, "sQIMEI");
   }
 }
 
+/// Official `GetLivingInfoReq`: tId(0), lTopSid(1), lSubSid(2),
+/// lPresenterUid(3), sTraceSource(4), sPassword(5), iRoomId(6),
+/// iFreeFlowFlag(7).
 class GetLivingInfoReq extends TarsStruct {
   HuyaUserId tId = HuyaUserId();
   int lTopSid = 0;
   int lSubSid = 0;
   int lPresenterUid = 0;
-  int lRoomId = 0;
   String sTraceSource = "";
   String sPassword = "";
   int iRoomId = 0;
   int iFreeFlowFlag = 0;
-  int iIpStack = 0;
 
   @override
   void readFrom(TarsInputStream tarsInputStream) {
@@ -82,12 +75,10 @@ class GetLivingInfoReq extends TarsStruct {
     lTopSid = tarsInputStream.read(lTopSid, 1, false);
     lSubSid = tarsInputStream.read(lSubSid, 2, false);
     lPresenterUid = tarsInputStream.read(lPresenterUid, 3, false);
-    lRoomId = tarsInputStream.read(lRoomId, 4, false);
-    sTraceSource = tarsInputStream.read(sTraceSource, 5, false);
-    sPassword = tarsInputStream.read(sPassword, 6, false);
-    iRoomId = tarsInputStream.read(iRoomId, 7, false);
-    iFreeFlowFlag = tarsInputStream.read(iFreeFlowFlag, 8, false);
-    iIpStack = tarsInputStream.read(iIpStack, 9, false);
+    sTraceSource = tarsInputStream.read(sTraceSource, 4, false);
+    sPassword = tarsInputStream.read(sPassword, 5, false);
+    iRoomId = tarsInputStream.read(iRoomId, 6, false);
+    iFreeFlowFlag = tarsInputStream.read(iFreeFlowFlag, 7, false);
   }
 
   @override
@@ -96,12 +87,10 @@ class GetLivingInfoReq extends TarsStruct {
     tarsOutputStream.write(lTopSid, 1);
     tarsOutputStream.write(lSubSid, 2);
     tarsOutputStream.write(lPresenterUid, 3);
-    tarsOutputStream.write(lRoomId, 4);
-    tarsOutputStream.write(sTraceSource, 5);
-    tarsOutputStream.write(sPassword, 6);
-    tarsOutputStream.write(iRoomId, 7);
-    tarsOutputStream.write(iFreeFlowFlag, 8);
-    tarsOutputStream.write(iIpStack, 9);
+    tarsOutputStream.write(sTraceSource, 4);
+    tarsOutputStream.write(sPassword, 5);
+    tarsOutputStream.write(iRoomId, 6);
+    tarsOutputStream.write(iFreeFlowFlag, 7);
   }
 
   @override
@@ -111,12 +100,10 @@ class GetLivingInfoReq extends TarsStruct {
       ..lTopSid = lTopSid
       ..lSubSid = lSubSid
       ..lPresenterUid = lPresenterUid
-      ..lRoomId = lRoomId
       ..sTraceSource = sTraceSource
       ..sPassword = sPassword
       ..iRoomId = iRoomId
-      ..iFreeFlowFlag = iFreeFlowFlag
-      ..iIpStack = iIpStack;
+      ..iFreeFlowFlag = iFreeFlowFlag;
   }
 
   @override
@@ -126,12 +113,10 @@ class GetLivingInfoReq extends TarsStruct {
     tarsDisplayer.DisplayInt(lTopSid, "lTopSid");
     tarsDisplayer.DisplayInt(lSubSid, "lSubSid");
     tarsDisplayer.DisplayInt(lPresenterUid, "lPresenterUid");
-    tarsDisplayer.DisplayInt(lRoomId, "lRoomId");
     tarsDisplayer.DisplayString(sTraceSource, "sTraceSource");
     tarsDisplayer.DisplayString(sPassword, "sPassword");
     tarsDisplayer.DisplayInt(iRoomId, "iRoomId");
     tarsDisplayer.DisplayInt(iFreeFlowFlag, "iFreeFlowFlag");
-    tarsDisplayer.DisplayInt(iIpStack, "iIpStack");
   }
 }
 

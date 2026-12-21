@@ -215,11 +215,16 @@ class KuaishouDanmaku implements LiveDanmaku {
   }
 
   static Future<dynamic> _fetchFeed(KuaishouDanmakuArgs args, String cursor, CancelToken cancelToken) async {
+    // Complete mobile Chrome UA (full four-part version) matching the
+    // mobile feed host; the request shape itself — GET
+    // /wap/live/feed?liveStreamId=&cursor= — is unchanged from the
+    // form verified receiving comments on device and in probes.
     final headers = <String, dynamic>{
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 '
-          '(KHTML, like Gecko) Chrome/139.0 Mobile Safari/537.36',
+          '(KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36',
       'Accept': 'application/json, text/plain, */*',
+      'Accept-Language': 'zh-CN,zh;q=0.9',
       'Referer': 'https://livev.m.chenzhongtech.com/',
     };
     if (args.cookie.trim().isNotEmpty) headers['cookie'] = args.cookie.trim();
@@ -245,6 +250,12 @@ class KuaishouDanmaku implements LiveDanmaku {
     Error.throwWithStackTrace(lastError!, lastStackTrace!);
   }
 
+  /// Measured official feed shape (2026-12-21, comments received):
+  /// `{result, cursor, pullCycleSeconds, currentWatchingCount,
+  /// liveStreamFeeds: [{type, content, time, author: {userName,
+  /// userText, headurl, userId, userSex}}]}` — sometimes double
+  /// JSON-encoded. There is no per-comment id, hence the digest
+  /// fallback for [LiveMessage.messageId].
   static KuaishouFeedBatch parseFeedPayload(dynamic raw) {
     dynamic payload = raw;
     for (var depth = 0; depth < 3 && payload is String; depth++) {

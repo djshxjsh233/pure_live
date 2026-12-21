@@ -239,6 +239,39 @@ void main() {
     expect(HuyaSite.parseViewerUidFromCookie('yyuid=0'), isNull);
   });
 
+  test('Huya viewer identity falls back to udb_uid and reads the guid cookie', () {
+    // Official bootstrap order: yyuid, then udb_uid; sGuid is the guid cookie.
+    expect(HuyaSite.parseViewerUidFromCookie('udb_uid=1400123456789'), 1_400_123_456_789);
+    expect(HuyaSite.parseViewerUidFromCookie('udb_uid=111; yyuid=222'), 222);
+    expect(HuyaSite.parseViewerUidFromCookie('yyuid=0; udb_uid=333'), 333);
+    expect(HuyaSite.parseGuidFromCookie('foo=1; guid=abc123; bar=2'), 'abc123');
+    expect(HuyaSite.parseGuidFromCookie('foo=guid=abc'), isNull);
+    expect(HuyaSite.parseGuidFromCookie(''), isNull);
+  });
+
+  test('Huya remote play UA is validated as a plain header value', () {
+    expect(HuyaSite.isValidUserAgentValue('Mozilla/5.0'), isTrue);
+    expect(HuyaSite.isValidUserAgentValue(''), isFalse);
+    expect(HuyaSite.isValidUserAgentValue(null), isFalse);
+    expect(HuyaSite.isValidUserAgentValue('ok\r\nInjected: 1'), isFalse);
+    expect(HuyaSite.isValidUserAgentValue('x' * 513), isFalse);
+  });
+
+  test('Huya lines order by server webPriorityRate, stable for ties', () {
+    HuyaLineModel cdn(String type, int rate) => HuyaLineModel(
+      line: 'https://x.flv.huya.com/src',
+      lineType: HuyaLineType.flv,
+      flvAntiCode: '',
+      hlsAntiCode: '',
+      streamName: 's',
+      cdnType: type,
+      presenterUid: 1,
+      webPriorityRate: rate,
+    );
+    final sorted = HuyaSite.sortLinesByPriority([cdn('AL', 5), cdn('TX', 50), cdn('HS', 45), cdn('HUYA', 50)]);
+    expect(sorted.map((e) => e.cdnType), ['TX', 'HUYA', 'HS', 'AL']);
+  });
+
   test('Huya retries anonymous login after a synthetic fallback instead of caching 403 state', () async {
     final site = _RetryingHuyaIdentitySite();
 
@@ -261,7 +294,7 @@ void main() {
     expect(tid.sGuid, viewer.guid);
     expect(tid.sToken, isEmpty);
     expect(tid.sHuYaUA, HuyaSite.webPlaybackTarsUserAgent);
-    expect(tid.sHuYaUA, 'webh5&0.1.0&websocket');
+    expect(tid.sHuYaUA, 'webh5&0.0.0&websocket');
     expect(tid.sCookie, 'yyuid=1400123456789; foo=bar');
     expect(tid.iTokenType, 0);
     expect(tid.sHuYaUA, isNot(contains('pc_exe')));
@@ -280,7 +313,7 @@ void main() {
     expect(request.iLoopTime, 0);
     expect(request.iAppId, 66);
     expect(request.tId.lUid, viewer.uid);
-    expect(request.tId.sHuYaUA, 'webh5&0.1.0&websocket');
+    expect(request.tId.sHuYaUA, 'webh5&0.0.0&websocket');
     expect(request.tId.sCookie, 'yyuid=1400123456789');
   });
 
@@ -312,7 +345,8 @@ void main() {
     expect(request.iAppId, 66);
     expect(request.tId.lUid, 0);
     expect(request.tId.sCookie, isEmpty);
-    expect(request.tId.sHuYaUA, 'pc_exe&7060000&official');
+    expect(request.tId.sHuYaUA, 'pc_exe&7090000&official');
+    expect(HuyaSite.nativePlayUserAgent, contains(request.tId.sHuYaUA));
   });
 
   test('independent playback and recorder opens receive distinct native signatures', () {

@@ -51,13 +51,23 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
         if (identical(_buvidRequest, request)) _buvidRequest = null;
       }
     }
-    return storedCookie.isEmpty
-        ? {"user-agent": kDefaultUserAgent, "referer": kDefaultReferer, "cookie": 'buvid3=$buvid3;buvid4=$buvid4;'}
-        : {
-            "cookie": storedCookie.contains("buvid3") ? storedCookie : "$storedCookie;buvid3=$buvid3;buvid4=$buvid4;",
-            "user-agent": kDefaultUserAgent,
-            "referer": kDefaultReferer,
-          };
+    // buvid3/buvid4 come from the server (finger/spi b_3/b_4, or the stored
+    // login cookie). When discovery failed both stay empty; sending empty
+    // `buvid3=;buvid4=;` pairs only risks the server treating the request as
+    // a broken device identity, so omit them instead.
+    final buvidCookie = buvid3.isEmpty ? '' : 'buvid3=$buvid3;buvid4=$buvid4;';
+    if (storedCookie.isEmpty) {
+      return {
+        "user-agent": kDefaultUserAgent,
+        "referer": kDefaultReferer,
+        if (buvidCookie.isNotEmpty) "cookie": buvidCookie,
+      };
+    }
+    return {
+      "cookie": storedCookie.contains("buvid3") || buvidCookie.isEmpty ? storedCookie : "$storedCookie;$buvidCookie",
+      "user-agent": kDefaultUserAgent,
+      "referer": kDefaultReferer,
+    };
   }
 
   @override
@@ -110,9 +120,7 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
       header: await getHeader(),
     );
     final rooms = parseCategoryRooms(result);
-    debugPrint(
-      'bilibili categoryRooms via room/v3 area=${category.areaId} page=$page rooms=${rooms.length}',
-    );
+    debugPrint('bilibili categoryRooms via room/v3 area=${category.areaId} page=$page rooms=${rooms.length}');
     return rooms;
   }
 
@@ -178,7 +186,13 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
         "room_id": detail.roomId,
         "protocol": "0,1",
         "format": "0,1,2",
-        "codec": "0",
+        // codec: 0=AVC, 1=HEVC (server codec_name values). Requesting AVC
+        // only caps anonymous playback at current_qn=250 even though
+        // accept_qn advertises 10000; the HEVC rendition of the same room
+        // returns current_qn=10000 (verified against the official API
+        // 2026-12-21). codec=2 alone returned no stream for the probed room,
+        // so it is not requested. AVC lines stay as fallback below.
+        "codec": "0,1",
         "qn": qualityData ?? 0,
         "platform": "web",
         "ptype": "8",
@@ -202,7 +216,10 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
       final qn = int.tryParse(raw['qn']?.toString() ?? '');
       if (qn == null || qn <= 0) continue;
       final description = raw['desc']?.toString().trim() ?? '';
-      descriptions[qn] = description.isEmpty ? '未知清晰度' : description;
+      // Keep the server desc verbatim; a missing desc must stay empty here
+      // so the label fallback below can still map the qn. Substituting a
+      // Chinese placeholder would mask that fallback entirely.
+      if (description.isNotEmpty) descriptions[qn] = description;
     }
 
     final accepted = <int>{};
@@ -219,7 +236,13 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     return ordered
         .map(
           (qn) => LivePlayQuality(
-            quality: LiveQualityLabel.normalize(platform: Sites.bilibiliSite, rawLabel: descriptions[qn] ?? '', id: qn),
+            // g_qn_desc desc is the dynamic source; _fallbackQnLabel is only
+            // for qn values the server omitted from g_qn_desc.
+            quality: LiveQualityLabel.normalize(
+              platform: Sites.bilibiliSite,
+              rawLabel: descriptions[qn] ?? _fallbackQnLabel(qn),
+              id: qn,
+            ),
             id: qn,
             data: qn,
             sort: qn,
@@ -278,11 +301,32 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     final appliedQn = candidates.first.currentQn;
     final seen = <String>{};
     final urls = <String>[];
+    // Server codec_name + format_name per line: an HEVC FLV line must force
+    // mpv even though the same quality also carries AVC/HLS lines.
+    final lineCodecs = <String, LiveLineCodecInfo>{};
+    void addCandidate(_BilibiliStreamCandidate candidate) {
+      urls.add(candidate.url);
+      lineCodecs[candidate.url] = LiveLineCodecInfo(codec: candidate.codec, format: candidate.format);
+    }
+
     for (final candidate in candidates) {
       if (candidate.currentQn != appliedQn || !seen.add(candidate.url)) continue;
-      urls.add(candidate.url);
+      addCandidate(candidate);
     }
-    return LivePlayUrlResolution(urls: List.unmodifiable(urls), appliedQualityData: appliedQn);
+    // Append the remaining renditions as fallback lines. With codec=0,1 the
+    // applied 原画 line is HEVC while the AVC rendition sits at a lower
+    // current_qn; a device/player that cannot decode the HEVC line can then
+    // fall through to AVC instead of having no playable line at all. The
+    // applied qn still describes the first line.
+    for (final candidate in candidates) {
+      if (candidate.currentQn == appliedQn || !seen.add(candidate.url)) continue;
+      addCandidate(candidate);
+    }
+    return LivePlayUrlResolution(
+      urls: List.unmodifiable(urls),
+      appliedQualityData: appliedQn,
+      lineCodecs: Map.unmodifiable(lineCodecs),
+    );
   }
 
   static Map<dynamic, dynamic> _playUrlPayload(dynamic response) {
@@ -312,6 +356,23 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
       }
     }
   }
+
+  /// Fallback only, used when the server g_qn_desc has no desc for a qn it
+  /// still lists in accept_qn. Mirrors the desc values the official API
+  /// returns today (30000 杜比 / 20000 4K / 15000 2K / 10000 原画 / 400 蓝光 /
+  /// 250 超清 / 150 高清 / 80 流畅, probed 2026-12-21); the dynamic desc
+  /// always wins when present.
+  static String _fallbackQnLabel(int qn) => switch (qn) {
+    30000 => '杜比',
+    20000 => '4K',
+    15000 => '2K',
+    10000 => '原画',
+    400 => '蓝光',
+    250 => '超清',
+    150 => '高清',
+    80 => '流畅',
+    _ => '',
+  };
 
   static int _protocolRank(String value) => value == 'http_stream' ? 0 : 1;
   static int _formatRank(String value) => switch (value) {
@@ -721,18 +782,18 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     final live = int.tryParse(roomInfo['room_info']?['live_status']?.toString() ?? '') == 1;
     return LiveRoom(
       roomId: roomId,
-      title: roomInfo["room_info"]["title"].toString(),
-      cover: roomInfo["room_info"]["cover"].toString(),
-      nick: roomInfo["anchor_info"]["base_info"]["uname"].toString(),
-      avatar: "${roomInfo["anchor_info"]["base_info"]["face"]}@100w.jpg",
-      watching: roomInfo["room_info"]["online"].toString(),
-      popularity: roomInfo["room_info"]["online"].toString(),
+      title: roomInfo["room_info"]["title"]?.toString() ?? '',
+      cover: normalizeNetworkImageUrl(roomInfo["room_info"]["cover"]?.toString()),
+      nick: roomInfo["anchor_info"]["base_info"]["uname"]?.toString() ?? '',
+      avatar: _sizedImage(roomInfo["anchor_info"]["base_info"]["face"]?.toString(), '@100w.jpg'),
+      watching: roomInfo["room_info"]["online"]?.toString() ?? '',
+      popularity: roomInfo["room_info"]["online"]?.toString() ?? '',
       audienceMetricType: AudienceMetricType.popularity,
       area: roomInfo['room_info']?['area_name'] ?? '',
       status: live,
       liveStatus: live ? LiveStatus.live : LiveStatus.offline,
       link: "https://live.bilibili.com/$roomId",
-      introduction: roomInfo["room_info"]["description"].toString(),
+      introduction: roomInfo["room_info"]["description"]?.toString() ?? '',
       notice: "",
       platform: Sites.bilibiliSite,
       danmakuData: danmakuData,
@@ -767,7 +828,7 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
       var roomItem = LiveRoom(
         roomId: item["roomid"].toString(),
         title: title,
-        cover: "https:${item["cover"]}@400w.jpg",
+        cover: _sizedImage(item["cover"]?.toString(), '@400w.jpg'),
         nick: item["uname"].toString(),
         watching: item["online"].toString(),
         popularity: item["online"].toString(),
@@ -776,7 +837,7 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
         liveStatus: int.tryParse(item['live_status']?.toString() ?? '') == 1 ? LiveStatus.live : LiveStatus.offline,
         area: item["cate_name"].toString(),
         status: int.tryParse(item['live_status']?.toString() ?? '') == 1,
-        avatar: "https:${item["uface"]}@400w.jpg",
+        avatar: _sizedImage(item["uface"]?.toString(), '@400w.jpg'),
         platform: Sites.bilibiliSite,
       );
       items.add(roomItem);
@@ -808,7 +869,7 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
       uname = uname.replaceAll(RegExp(r"<.*?em.*?>"), "");
       var anchorItem = LiveAnchorItem(
         roomId: item["roomid"].toString(),
-        avatar: "https:${item["uface"]}@400w.jpg",
+        avatar: _sizedImage(item["uface"]?.toString(), '@400w.jpg'),
         userName: uname,
         liveStatus: item["is_live"],
       );
@@ -851,12 +912,19 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
     return ls;
   }
 
+  /// Normalizes a server image URL (protocol-relative or absolute) and
+  /// appends the hdslb sizing suffix only when a URL is actually present.
+  static String _sizedImage(String? raw, String suffix) {
+    final url = normalizeNetworkImageUrl(raw);
+    return url.isEmpty ? '' : '$url$suffix';
+  }
+
   Future<Map> getBuvid() async {
     try {
       if (cookie.contains("buvid3")) {
         return {
-          "b_3": RegExp(r"buvid3=(.*?);").firstMatch(cookie)?.group(1) ?? "",
-          "b_4": RegExp(r"buvid4=(.*?);").firstMatch(cookie)?.group(1) ?? "",
+          "b_3": RegExp(r"buvid3=([^;]+)").firstMatch(cookie)?.group(1) ?? "",
+          "b_4": RegExp(r"buvid4=([^;]+)").firstMatch(cookie)?.group(1) ?? "",
         };
       }
 
@@ -870,7 +938,6 @@ class BiliBiliSite implements LiveSite, LiveSiteRoomRefresher, LiveSiteRecordRoo
       return {"b_3": "", "b_4": ""};
     }
   }
-
 }
 
 class _BilibiliStreamCandidate {

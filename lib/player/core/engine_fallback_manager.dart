@@ -61,6 +61,10 @@ class EngineFallbackManager {
     throw error;
   }
 
+  /// True after [engine] exhausted its fallback budget in this room; the
+  /// codec policy must not force a permanently failed engine again.
+  bool isPermanentlyFailed(PlayerEngine engine) => _permanentlyFailed.contains(engine);
+
   void reset(PlayerEngine engine) {
     _retryMap[engine] = 0;
     _permanentlyFailed.remove(engine);

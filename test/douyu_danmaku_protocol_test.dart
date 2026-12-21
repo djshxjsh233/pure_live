@@ -84,6 +84,21 @@ void main() {
       expect(received.map((message) => message.message), ['next']);
     });
 
+    test('adopts a server-assigned group id from a login packet only', () {
+      final danmaku = DouyuDanmaku()..debugSetRoomId('100');
+      expect(danmaku.debugGroupId, '-9999');
+      // A gid on an ordinary chat packet must not move the socket.
+      danmaku.decodeMessage(
+        danmaku.serializeDouyu('type@=chatmsg/rid@=100/gid@=555/dms@=1/uid@=7/nn@=A/txt@=hi/cid@=c1/'),
+      );
+      expect(danmaku.debugGroupId, '-9999');
+      danmaku.decodeMessage(danmaku.serializeDouyu('type@=loginres/rid@=100/gid@=12345/'));
+      expect(danmaku.debugGroupId, '12345');
+      // A group assignment for another room is ignored.
+      danmaku.decodeMessage(danmaku.serializeDouyu('type@=loginres/rid@=200/gid@=999/'));
+      expect(danmaku.debugGroupId, '12345');
+    });
+
     test('keeps ordinary chat and a super-chat coalesced in one frame', () {
       final danmaku = DouyuDanmaku()..debugSetRoomId('100');
       final received = <LiveMessage>[];

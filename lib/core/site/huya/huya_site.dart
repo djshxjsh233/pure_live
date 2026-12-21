@@ -130,14 +130,16 @@ class HuyaSite
 
   // ignore: constant_identifier_names
   static const String HYSDK_UA = HuyaRequestParams.hysdkUa;
-  // Frozen from the current official room bootstrap bundle. This is the TARS
-  // identity passed to TafLink.getUserId(), not the browser HTTP User-Agent.
-  static const String webPlaybackTarsUserAgent = 'webh5&0.1.0&websocket';
+  // Frozen from the current official room bootstrap bundle (vplayer
+  // `_getUserId`): webh5&0.0.0&websocket. This is the TARS identity passed
+  // to getCdnTokenInfoEx, not the browser HTTP User-Agent. The bundle can
+  // roll this string; there is no server endpoint that issues it, so it
+  // stays a reviewed constant rather than a fetched value.
+  static const String webPlaybackTarsUserAgent = 'webh5&0.0.0&websocket';
   static const int webPlaybackAppId = 66;
   static const int webPlaybackTokenLoopTime = 0;
   static const String nativePlayUserAgent = HuyaRequestParams.hysdkUa;
   static const String fallbackPlayUserAgent = HuyaRequestParams.kUserAgent;
-  static Map<String, String> requestHeaders = {'Origin': baseUrl, 'Referer': baseUrl, 'User-Agent': HYSDK_UA};
 
   /// Huya's public room detail currently returns `userCount` and
   /// `totalCount` as the same multi-million popularity value. Treating
@@ -153,11 +155,13 @@ class HuyaSite
 
   @override
   Future<List<LiveCategory>> getCategores(int page, int pageSize) async {
+    // bussType ids are the official top-level buckets; names match the
+    // current website navigation. Children come from bussLive dynamically.
     List<LiveCategory> categories = [
-      LiveCategory(id: "1", name: "网游", children: []),
-      LiveCategory(id: "2", name: "单机", children: []),
-      LiveCategory(id: "8", name: "娱乐", children: []),
-      LiveCategory(id: "3", name: "手游", children: []),
+      LiveCategory(id: "1", name: "网游竞技", children: []),
+      LiveCategory(id: "2", name: "单机热游", children: []),
+      LiveCategory(id: "8", name: "娱乐天地", children: []),
+      LiveCategory(id: "3", name: "手游休闲", children: []),
     ];
 
     for (var item in categories) {
@@ -167,20 +171,26 @@ class HuyaSite
     return categories;
   }
 
-  final String kUserAgent =
-      "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Mobile Safari/537.36 Edg/117.0.0.0";
+  final String kUserAgent = HuyaRequestParams.kUserAgent;
 
   Future<List<LiveArea>> getSubCategores(LiveCategory liveCategory) async {
     var result = await HttpClient.instance.getJson(
       "https://live.cdn.huya.com/liveconfig/game/bussLive",
       queryParameters: {"bussType": liveCategory.id},
+      header: {"user-agent": kUserAgent, "Origin": baseUrl, "Referer": "$baseUrl/"},
     );
 
     List<LiveArea> subs = [];
-    for (var item in result["data"]) {
-      var gid = (item["gid"])?.toInt().toString();
+    for (var item in (result["data"] as List? ?? const [])) {
+      // gid arrives as a JSON number (float form); isHide marks buckets the
+      // website does not show, so never surface them as browsable areas.
+      final gidValue = item["gid"];
+      final gid = gidValue is num ? gidValue.toInt().toString() : gidValue?.toString();
+      if (gid == null || gid.isEmpty) continue;
+      final isHide = item["isHide"];
+      if (isHide is num && isHide != 0) continue;
       var subCategory = LiveArea(
-        areaId: gid!,
+        areaId: gid,
         areaName: item["gameFullName"].toString(),
         areaType: liveCategory.id,
         platform: Sites.huyaSite,
@@ -204,7 +214,12 @@ class HuyaSite
         "gameId": category.areaId,
         "page": page,
       },
-      header: {"user-agent": kUserAgent, "Cookie": SettingsService.to.cookieManager.huyaCookie.v},
+      header: {
+        "user-agent": kUserAgent,
+        "Cookie": SettingsService.to.cookieManager.huyaCookie.v,
+        "Origin": baseUrl,
+        "Referer": "$baseUrl/",
+      },
     );
     var result = json.decode(resultText);
     var items = <LiveRoom>[];
@@ -358,17 +373,33 @@ class HuyaSite
     );
   }
 
+  /// Playback-header UA. The CDN does not verify the UA (live-verified with
+  /// none at all), so this remote value is only a convenience override: it
+  /// comes from a third-party repository, therefore it is validated as a
+  /// plain header value and any failure falls back to the built-in native
+  /// UA instead of failing startup or injecting arbitrary header text.
   Future<String> getHuYaUA() async {
     if (playUserAgent != null) {
       return playUserAgent!;
     }
-    final mirror = GitHubMirror(owner: 'liuchuancong', repo: 'pure_live', branch: 'master');
-    final urls = mirror.mirrors('assets/play_config.json');
-    final data = await RaceHttp.fetchJson(urls);
-    final ua = data?['huya']?['user_agent']?.toString().trim();
-    playUserAgent = ua == null || ua.isEmpty ? nativePlayUserAgent : ua;
+    try {
+      final mirror = GitHubMirror(owner: 'liuchuancong', repo: 'pure_live', branch: 'master');
+      final urls = mirror.mirrors('assets/play_config.json');
+      final data = await RaceHttp.fetchJson(urls);
+      final ua = data?['huya']?['user_agent']?.toString().trim();
+      playUserAgent = isValidUserAgentValue(ua) ? ua : nativePlayUserAgent;
+    } on Object catch (error) {
+      CoreLog.error('Huya play UA fetch failed: ${error.runtimeType}');
+      playUserAgent = nativePlayUserAgent;
+    }
     Log.d("HuyaSite: getHuYaUA: $playUserAgent");
     return playUserAgent!;
+  }
+
+  @visibleForTesting
+  static bool isValidUserAgentValue(String? ua) {
+    if (ua == null || ua.isEmpty || ua.length > 512) return false;
+    return !ua.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f);
   }
 
   Future<String> getPlayUrl(HuyaLineModel line, int bitRate) async {
@@ -434,8 +465,16 @@ class HuyaSite
       antiCode = buildAntiCode(line.streamName, viewer.uid, antiCode);
     }
 
-    final extension = line.lineType == HuyaLineType.hls ? 'm3u8' : 'flv';
+    // sFlvUrlSuffix/sHlsUrlSuffix are server-issued; the protocol default
+    // is only a fallback when the room snapshot omits them.
+    final extension = line.urlSuffix.isNotEmpty
+        ? line.urlSuffix
+        : line.lineType == HuyaLineType.hls
+        ? 'm3u8'
+        : 'flv';
     final cdnBase = secureHuyaCdnBase(line.line);
+    // codec=264 pins AVC, so Huya lines need no codec metadata for the
+    // engine policy (FLV+AVC opens on the user's kernel).
     if (!RegExp(r'(^|&)codec=').hasMatch(antiCode)) antiCode = '$antiCode&codec=264';
     // Huya reuses one anti-leech query for every quality. `ratio`, when
     // already present, describes the URL captured from the page rather than
@@ -611,83 +650,65 @@ class HuyaSite
     }
     if (statusCode == 200 && responseData != null && responseData['stream'] != null) {
       dynamic data = responseData;
-      var topSid = 0;
-      var subSid = 0;
-      var huyaLines = <HuyaLineModel>[];
       var huyaBiterates = <HuyaBitRateModel>[];
-      //读取可用线路
+      // Danmaku channel ids are issued at the top level of the room
+      // snapshot (chTopId/subChId); the per-stream lChannelId/
+      // lSubChannelId are only a fallback when those are absent.
+      var topSid = int.tryParse(data['chTopId']?.toString() ?? '') ?? 0;
+      var subSid = int.tryParse(data['subChId']?.toString() ?? '') ?? 0;
 
-      var baseSteamInfoList = data['stream']['baseSteamInfoList'] as List<dynamic>;
+      final streamData = data['stream'] is Map ? data['stream'] as Map : const {};
+      final baseSteamInfoList = streamData['baseSteamInfoList'] is List
+          ? streamData['baseSteamInfoList'] as List
+          : const [];
+      final profileUid = int.tryParse(data['profileInfo']?['uid']?.toString() ?? '') ?? 0;
 
-      var flvLines = data['stream']['flv']['multiLine'];
-      var hlsLines = data['stream']['hls']['multiLine'];
-      if (flvLines != null) {
-        for (var item in flvLines) {
-          if ((item["url"]?.toString() ?? "").isNotEmpty) {
-            var currentStream = baseSteamInfoList.firstWhere(
-              (element) => element["sCdnType"] == item["cdnType"],
-              orElse: () => null,
-            );
-            if (currentStream != null) {
-              topSid = currentStream["lChannelId"].runtimeType == String
-                  ? int.tryParse(currentStream["lChannelId"].toString()) ?? 0
-                  : currentStream["lChannelId"];
-              subSid = currentStream["lSubChannelId"].runtimeType == String
-                  ? int.tryParse(currentStream["lSubChannelId"].toString()) ?? 0
-                  : currentStream["lSubChannelId"];
-              huyaLines.add(
-                HuyaLineModel(
-                  line: currentStream['sFlvUrl'],
-                  lineType: HuyaLineType.flv,
-                  flvAntiCode: currentStream["sFlvAntiCode"].toString(),
-                  hlsAntiCode: currentStream["sHlsAntiCode"].toString(),
-                  streamName: currentStream["sStreamName"].toString(),
-                  cdnType: item["cdnType"].toString(),
-                  presenterUid:
-                      int.tryParse(currentStream['lPresenterUid']?.toString() ?? '') ??
-                      int.tryParse(data['profileInfo']?['uid']?.toString() ?? '') ??
-                      topSid,
-                ),
-              );
+      List<HuyaLineModel> parseLines(String protocol, HuyaLineType lineType) {
+        final protoData = streamData[protocol] is Map ? streamData[protocol] as Map : const {};
+        final multiLine = protoData['multiLine'] is List ? protoData['multiLine'] as List : const [];
+        final lines = <HuyaLineModel>[];
+        for (final item in multiLine) {
+          if (item is! Map || (item['url']?.toString() ?? '').isEmpty) continue;
+          Map? currentStream;
+          for (final element in baseSteamInfoList) {
+            if (element is Map && element['sCdnType'] == item['cdnType']) {
+              currentStream = element;
+              break;
             }
           }
+          if (currentStream == null) continue;
+          if (topSid == 0) topSid = int.tryParse(currentStream['lChannelId']?.toString() ?? '') ?? 0;
+          if (subSid == 0) subSid = int.tryParse(currentStream['lSubChannelId']?.toString() ?? '') ?? 0;
+          final isFlv = lineType == HuyaLineType.flv;
+          lines.add(
+            HuyaLineModel(
+              line: (isFlv ? currentStream['sFlvUrl'] : currentStream['sHlsUrl'])?.toString() ?? '',
+              lineType: lineType,
+              flvAntiCode: currentStream['sFlvAntiCode']?.toString() ?? '',
+              hlsAntiCode: currentStream['sHlsAntiCode']?.toString() ?? '',
+              streamName: currentStream['sStreamName']?.toString() ?? '',
+              cdnType: item['cdnType']?.toString() ?? '',
+              presenterUid: int.tryParse(currentStream['lPresenterUid']?.toString() ?? '') ?? profileUid,
+              webPriorityRate:
+                  int.tryParse(item['webPriorityRate']?.toString() ?? '') ??
+                  int.tryParse(currentStream['iWebPriorityRate']?.toString() ?? '') ??
+                  0,
+              urlSuffix: (isFlv ? currentStream['sFlvUrlSuffix'] : currentStream['sHlsUrlSuffix'])?.toString() ?? '',
+            ),
+          );
         }
+        return sortLinesByPriority(lines);
       }
 
-      if (hlsLines != null) {
-        for (var item in hlsLines) {
-          if ((item["url"]?.toString() ?? "").isNotEmpty) {
-            var currentStream = baseSteamInfoList.firstWhere(
-              (element) => element["sCdnType"] == item["cdnType"],
-              orElse: () => null,
-            );
-            if (currentStream != null) {
-              topSid = currentStream["lChannelId"].runtimeType == String
-                  ? int.tryParse(currentStream["lChannelId"].toString()) ?? 0
-                  : currentStream["lChannelId"];
-              subSid = currentStream["lSubChannelId"].runtimeType == String
-                  ? int.tryParse(currentStream["lSubChannelId"].toString()) ?? 0
-                  : currentStream["lSubChannelId"];
-              huyaLines.add(
-                HuyaLineModel(
-                  line: currentStream['sHlsUrl'],
-                  lineType: HuyaLineType.hls,
-                  flvAntiCode: currentStream["sFlvAntiCode"].toString(),
-                  hlsAntiCode: currentStream["sHlsAntiCode"].toString(),
-                  streamName: currentStream["sStreamName"].toString(),
-                  cdnType: item["cdnType"].toString(),
-                  presenterUid:
-                      int.tryParse(currentStream['lPresenterUid']?.toString() ?? '') ??
-                      int.tryParse(data['profileInfo']?['uid']?.toString() ?? '') ??
-                      topSid,
-                ),
-              );
-            }
-          }
-        }
-      }
-      //清晰度
-      final encodedBitRates = data['liveData']['bitRateInfo'];
+      // FLV first (native token path), HLS as the protocol fallback; within
+      // each protocol the server webPriorityRate decides the order, not the
+      // raw multiLine order (live snapshots list the lowest-priority CDN
+      // first).
+      final huyaLines = <HuyaLineModel>[...parseLines('flv', HuyaLineType.flv), ...parseLines('hls', HuyaLineType.hls)];
+      //清晰度: bitRateInfo is the full advertised ladder (it includes the
+      // blu-ray tiers rateArray omits); rateArray is only a fallback.
+      final liveDataMap = data['liveData'] is Map ? data['liveData'] as Map : const {};
+      final encodedBitRates = liveDataMap['bitRateInfo'];
       dynamic rawBitRates;
       if (encodedBitRates is String && encodedBitRates.trim().isNotEmpty) {
         try {
@@ -698,10 +719,13 @@ class HuyaSite
       } else if (encodedBitRates is List) {
         rawBitRates = encodedBitRates;
       }
-      rawBitRates ??= data['stream']['flv']['rateArray'];
+      if (rawBitRates == null) {
+        final flvData = streamData['flv'] is Map ? streamData['flv'] as Map : const {};
+        rawBitRates = flvData['rateArray'];
+      }
       huyaBiterates.addAll(parseBitRates(rawBitRates));
-      bool isXingxiu = data['liveData']['gid'] == 1663;
-      final audience = parseRoomAudience(Map<String, dynamic>.from(data['liveData'] as Map));
+      bool isXingxiu = liveDataMap['gid'] == 1663;
+      final audience = parseRoomAudience(Map<String, dynamic>.from(liveDataMap));
       return LiveRoom(
         cover: data['liveData']?['screenshot'] ?? '',
         watching: audience.popularity,
@@ -783,6 +807,18 @@ class HuyaSite
       platform: platform,
       link: 'https://www.huya.com/$roomId',
     );
+  }
+
+  /// Orders one protocol's lines by the server `webPriorityRate`
+  /// (descending), keeping the server order for equal rates.
+  @visibleForTesting
+  static List<HuyaLineModel> sortLinesByPriority(List<HuyaLineModel> lines) {
+    final indexed = <(int, HuyaLineModel)>[for (var i = 0; i < lines.length; i++) (i, lines[i])];
+    indexed.sort((a, b) {
+      final byRate = b.$2.webPriorityRate.compareTo(a.$2.webPriorityRate);
+      return byRate != 0 ? byRate : a.$1.compareTo(b.$1);
+    });
+    return <HuyaLineModel>[for (final entry in indexed) entry.$2];
   }
 
   @visibleForTesting
@@ -883,6 +919,7 @@ class HuyaSite
         "rows": effectivePageSize,
         "start": (page - 1) * effectivePageSize,
       },
+      header: {"user-agent": kUserAgent, "Origin": baseUrl, "Referer": "$baseUrl/"},
     );
     var result = json.decode(resultText);
     var items = <LiveRoom>[];
@@ -934,6 +971,7 @@ class HuyaSite
         "rows": pageSize,
         "start": (page - 1) * pageSize,
       },
+      header: {"user-agent": kUserAgent, "Origin": baseUrl, "Referer": "$baseUrl/"},
     );
     var result = json.decode(resultText);
     var items = <LiveAnchorItem>[];
@@ -976,13 +1014,16 @@ class HuyaSite
   /// Resolves the viewer identity used by Huya's current web signature.
   ///
   /// `lPresenterUid` identifies the anchor and must never be substituted for
-  /// the viewer. The official web client uses `yyuid` for an account session
-  /// and the UID returned by `anonymousLogin` otherwise.
+  /// the viewer. The official web client reads the account UID from the
+  /// `yyuid` cookie, falling back to `udb_uid`, and the TARS `sGuid` from
+  /// the `guid` cookie; only without an account session does it use an
+  /// anonymous UID (here: the UID returned by `anonymousLogin`).
   Future<HuyaViewerIdentity> resolveViewerIdentity({String? cookie}) async {
     final resolvedCookie = cookie ?? SettingsService.to.cookieManager.huyaCookie.v;
+    final guid = parseGuidFromCookie(resolvedCookie) ?? _viewerGuid;
     final accountUid = parseViewerUidFromCookie(resolvedCookie);
     if (accountUid != null) {
-      return HuyaViewerIdentity(uid: accountUid, guid: _viewerGuid, isAnonymous: false);
+      return HuyaViewerIdentity(uid: accountUid, guid: guid, isAnonymous: false);
     }
 
     final cached = _anonymousViewerIdentity;
@@ -990,7 +1031,7 @@ class HuyaSite
     final pending = _anonymousViewerIdentityRequest;
     if (pending != null) return pending;
 
-    final request = _loadAnonymousViewerIdentity();
+    final request = _loadAnonymousViewerIdentity(guid);
     _anonymousViewerIdentityRequest = request;
     try {
       final identity = await request;
@@ -1011,11 +1052,11 @@ class HuyaSite
     }
   }
 
-  Future<HuyaViewerIdentity> _loadAnonymousViewerIdentity() async {
+  Future<HuyaViewerIdentity> _loadAnonymousViewerIdentity(String guid) async {
     try {
       final uid = int.tryParse((await getAnonymousUid()).trim());
       if (uid != null && uid > 0) {
-        return HuyaViewerIdentity(uid: uid, guid: _viewerGuid, isAnonymous: true);
+        return HuyaViewerIdentity(uid: uid, guid: guid, isAnonymous: true);
       }
     } catch (error) {
       CoreLog.error('Huya anonymous viewer identity request failed: ${error.runtimeType}');
@@ -1023,14 +1064,27 @@ class HuyaSite
     // The fallback remains a viewer-shaped UID and is stable for this process.
     // The next independent source acquisition on this site instance retries the
     // official anonymous session endpoint.
-    return HuyaViewerIdentity(uid: _fallbackViewerUid, guid: _viewerGuid, isAnonymous: true);
+    return HuyaViewerIdentity(uid: _fallbackViewerUid, guid: guid, isAnonymous: true);
   }
 
+  /// Official order: `yyuid` first, then `udb_uid` (vplayer bootstrap).
   @visibleForTesting
   static int? parseViewerUidFromCookie(String cookie) {
-    final match = RegExp(r'(?:^|;\s*)yyuid=(\d+)(?:;|$)').firstMatch(cookie);
-    final uid = int.tryParse(match?.group(1) ?? '');
-    return uid != null && uid > 0 ? uid : null;
+    for (final name in const ['yyuid', 'udb_uid']) {
+      final match = RegExp('(?:^|;\\s*)$name=(\\d+)(?:;|\$)').firstMatch(cookie);
+      final uid = int.tryParse(match?.group(1) ?? '');
+      if (uid != null && uid > 0) return uid;
+    }
+    return null;
+  }
+
+  /// The TARS `sGuid` is the `guid` cookie in the official client; a
+  /// locally generated value is only a fallback when no cookie was saved.
+  @visibleForTesting
+  static String? parseGuidFromCookie(String cookie) {
+    final match = RegExp(r'(?:^|;\s*)guid=([^;\s]+)(?:;|$)').firstMatch(cookie);
+    final guid = match?.group(1)?.trim() ?? '';
+    return guid.isEmpty ? null : guid;
   }
 
   static String _createViewerGuid() {
@@ -1157,7 +1211,7 @@ class HuyaSite
   @visibleForTesting
   static GetCdnTokenExReq buildNativePlaybackTokenRequest(HuyaLineModel line) => GetCdnTokenExReq()
     ..sStreamName = line.streamName
-    ..tId = (HuyaUserId()..sHuYaUA = 'pc_exe&7060000&official');
+    ..tId = (HuyaUserId()..sHuYaUA = HuyaRequestParams.nativeTarsUserAgent);
 
   @visibleForTesting
   static BaseTarsHttp createCdnTokenClient(Map<String, String> headers) {
@@ -1352,6 +1406,14 @@ class HuyaLineModel {
   final String streamName;
   final HuyaLineType lineType;
   final int presenterUid;
+
+  /// Server `webPriorityRate` for this CDN (higher is preferred; -1 means
+  /// the CDN is not offered for web playback and it is absent from
+  /// multiLine). Used to order lines the way the official player does.
+  final int webPriorityRate;
+
+  /// Server `sFlvUrlSuffix`/`sHlsUrlSuffix` (e.g. `flv`, `m3u8`).
+  final String urlSuffix;
   int bitRate;
   HuyaLineModel({
     required this.line,
@@ -1361,6 +1423,8 @@ class HuyaLineModel {
     required this.streamName,
     required this.cdnType,
     required this.presenterUid,
+    this.webPriorityRate = 0,
+    this.urlSuffix = '',
     this.bitRate = 0,
   });
   @override

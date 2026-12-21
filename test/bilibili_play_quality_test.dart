@@ -10,6 +10,53 @@ void main() {
       expect(qualities.map((quality) => quality.quality), ['原画', '蓝光', '超清']);
     });
 
+    test('labels qn missing from g_qn_desc via fallback instead of placeholder', () {
+      final response = _playResponse(currentQn: 250);
+      final playurl = (((response['data'] as Map)['playurl_info'] as Map)['playurl'] as Map);
+      playurl['g_qn_desc'] = [
+        {'qn': 10000, 'desc': '原画'},
+      ];
+      final stream = (playurl['stream'] as List).first as Map;
+      final codec = (((stream['format'] as List).first as Map)['codec'] as List).first as Map;
+      codec['accept_qn'] = [15000, 10000, 250];
+
+      final qualities = BiliBiliSite.parsePlayQualities(response);
+
+      expect(qualities.map((quality) => quality.data), containsAll([15000, 10000, 250]));
+      expect(qualities.firstWhere((quality) => quality.data == 15000).quality, '2K');
+      expect(qualities.firstWhere((quality) => quality.data == 250).quality, '超清');
+    });
+
+    test('keeps AVC rendition as fallback line behind HEVC original quality', () {
+      final response = _playResponse(currentQn: 250);
+      final playurl = (((response['data'] as Map)['playurl_info'] as Map)['playurl'] as Map);
+      (playurl['stream'] as List).add({
+        'protocol_name': 'http_stream',
+        'format': [
+          {
+            'format_name': 'flv',
+            'codec': [
+              {
+                'codec_name': 'hevc',
+                'current_qn': 10000,
+                'accept_qn': [10000],
+                'base_url': '/live_10000.flv',
+                'url_info': [
+                  {'host': 'https://hevc.example', 'extra': '?qn=10000'},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+
+      final result = BiliBiliSite.parsePlayUrlResolution(response, requestedQualityData: 10000);
+
+      expect(result.appliedQualityData, 10000);
+      expect(result.urls.first, 'https://hevc.example/live_10000.flv?qn=10000');
+      expect(result.urls, contains('https://direct.example/live_250.flv?qn=250'));
+    });
+
     test('returns the actual server qn and prioritizes direct FLV lines', () {
       final result = BiliBiliSite.parsePlayUrlResolution(_playResponse(currentQn: 250), requestedQualityData: 10000);
 

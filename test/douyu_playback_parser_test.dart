@@ -127,6 +127,35 @@ void main() {
       );
     });
 
+    test('selected_cdn leads the line list, ahead of rtmp_cdn and advertised CDNs', () {
+      expect(
+        DouyuSite.parseCdnCodes(<String, dynamic>{
+          'selected_cdn': 'ali-h5',
+          'rtmp_cdn': 'ws-h5',
+          'cdnsWithName': <Map<String, String>>[
+            {'cdn': 'ws-h5'},
+            {'cdn': 'ali-h5'},
+            {'cdn': 'tct-h5'},
+          ],
+        }),
+        <String>['ali-h5', 'ws-h5', 'tct-h5'],
+      );
+    });
+
+    test('multirates accept the betard type field when rate is absent', () {
+      final qualities = DouyuSite.parsePlayQualities(
+        <String, dynamic>{
+          'multirates': <Map<String, dynamic>>[
+            {'name': '蓝光10M', 'type': 0},
+            {'name': '蓝光4M', 'type': 4},
+            {'name': '高清', 'rate': 2, 'type': 99},
+          ],
+        },
+        const <String>['main'],
+      );
+      expect(qualities.map((quality) => quality.selectionId), [0, 4, 2]);
+    });
+
     test('keeps API quality order because rate is an opaque request code', () {
       final qualities = DouyuSite.parsePlayQualities(
         <String, dynamic>{

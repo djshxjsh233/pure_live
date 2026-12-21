@@ -85,7 +85,10 @@ class DouyuSite
   @override
   Future<List<LiveCategory>> getCategores(int page, int pageSize) async {
     List<LiveCategory> categories = [];
-    var result = await HttpClient.instance.getJson("https://m.douyu.com/api/cate/list");
+    var result = await HttpClient.instance.getJson(
+      "https://m.douyu.com/api/cate/list",
+      header: DouyuUtils.requestHeaders(),
+    );
     var subCateList = result["data"]["cate2Info"] as List;
     for (var item in result["data"]["cate1Info"]) {
       var cate1Id = item["cate1Id"];
@@ -114,6 +117,7 @@ class DouyuSite
     var result = await HttpClient.instance.getJson(
       "https://www.douyu.com/japi/weblist/apinc/getC2List",
       queryParameters: {"shortName": liveCategory.name, "customClassId": liveCategory.id, "offset": 0, "limit": 200},
+      header: DouyuUtils.requestHeaders(),
     );
 
     List<LiveArea> subs = [];
@@ -138,6 +142,7 @@ class DouyuSite
     var result = await HttpClient.instance.getJson(
       "https://www.douyu.com/gapi/rkc/directory/mixList/2_${category.areaId}/$page",
       queryParameters: {},
+      header: DouyuUtils.requestHeaders(),
     );
 
     var items = <LiveRoom>[];
@@ -155,7 +160,7 @@ class DouyuSite
         nick: item['nn'].toString(),
         area: item['c2name'].toString(),
         liveStatus: LiveStatus.live,
-        avatar: item['av'].toString().isNotEmpty ? 'https://apic.douyucdn.cn/upload/${item['av']}_middle.jpg' : '',
+        avatar: _avatarUrl(item['av']),
         status: true,
         platform: Sites.douyuSite,
       );
@@ -191,7 +196,10 @@ class DouyuSite
       final rateItems = rates.whereType<Map>().toList(growable: false);
       for (var index = 0; index < rateItems.length; index++) {
         final item = rateItems[index];
-        final rate = _asInt(item['rate']);
+        // getH5PlayV1 multirates carry `rate` (the web player copies it to
+        // `type`); betard's multirates carry only `type`. Accept both, with
+        // the play response's own field first.
+        final rate = _asInt(item['rate']) ?? _asInt(item['type']);
         if (rate == null) continue;
         final name = item['name']?.toString().trim();
         if (qualities.any((quality) => quality.selectionId == rate)) continue;
@@ -398,8 +406,15 @@ class DouyuSite
         if (code.isNotEmpty && !result.contains(code)) result.add(code);
       }
     }
+    // The web player treats selected_cdn as the current line and falls
+    // back to rtmp_cdn; mirror that order ahead of the advertised list.
     final current = data['rtmp_cdn']?.toString().trim() ?? '';
     if (current.isNotEmpty && !result.contains(current)) result.insert(0, current);
+    final selected = data['selected_cdn']?.toString().trim() ?? '';
+    if (selected.isNotEmpty) {
+      result.remove(selected);
+      result.insert(0, selected);
+    }
     if (result.isEmpty) result.add('');
     return result;
   }
@@ -437,6 +452,13 @@ class DouyuSite
     throw const DouyuPlayApiException('H5 play response has no playable URL');
   }
 
+  static String _avatarUrl(dynamic av) {
+    final value = av?.toString().trim() ?? '';
+    if (value.isEmpty) return '';
+    if (value.startsWith('http://') || value.startsWith('https://')) return value;
+    return 'https://apic.douyucdn.cn/upload/${value}_middle.jpg';
+  }
+
   static int? _asInt(dynamic value) {
     if (value is num) return value.toInt();
     return int.tryParse(value?.toString() ?? '');
@@ -459,6 +481,7 @@ class DouyuSite
       var result = await HttpClient.instance.getJson(
         "https://www.douyu.com/japi/weblist/apinc/allpage/6/$page",
         queryParameters: {},
+        header: DouyuUtils.requestHeaders(),
       );
 
       var items = <LiveRoom>[];
@@ -476,7 +499,9 @@ class DouyuSite
           title: item['rn'].toString(),
           nick: item['nn'].toString(),
           area: item['c2name'].toString(),
-          avatar: item['av'] ?? '',
+          // `av` is an avatar path fragment here, as in category rooms;
+          // passing it through raw produced a non-URL avatar.
+          avatar: _avatarUrl(item['av']),
           platform: Sites.douyuSite,
           status: true,
           liveStatus: LiveStatus.live,
@@ -529,13 +554,9 @@ class DouyuSite
     var result = await HttpClient.instance.getJson(
       "https://www.douyu.com/betard/$roomId",
       queryParameters: {},
-      header: {
-        'referer': 'https://www.douyu.com/$roomId',
-        'user-agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-            'AppleWebKit/537.36 (KHTML, like Gecko) '
-            'Chrome/114.0.0.0 Safari/537.36 Edg/114.0.1823.43',
-      },
+      // Same UA/cookie identity as the signed play request; a stale
+      // hard-coded Chrome/114 UA here made betard the odd request out.
+      header: DouyuUtils.requestHeaders(roomId),
     );
     Map roomInfo;
 

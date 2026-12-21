@@ -272,12 +272,12 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       "language": "zh-CN",
       "enter_from": "link_share",
       "cookie_enabled": "true",
-      "screen_width": "1980",
+      "screen_width": "1920",
       "screen_height": "1080",
       "browser_language": "zh-CN",
       "browser_platform": "Win32",
-      "browser_name": "Edge",
-      "browser_version": "125.0.0.0",
+      "browser_name": DouyinRequestParams.browserName,
+      "browser_version": DouyinRequestParams.browserVersion,
       "browser_online": "true",
       "count": '15',
       "offset": ((page - 1) * 15).toString(),
@@ -877,12 +877,18 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
   }
 
   Future<Map> _getRoomDataByApiOnce(String webRid, Map<String, dynamic> requestHeader) async {
+    // Official bundle enter call (2026-12-21): web_rid, enter_source,
+    // is_need_double_stream=true, enter_type=1, version_code=251700.
+    // app_name/live_id/enter_from are kept for the signed common layer.
     var queryParams = {
       'app_name': 'douyin_web',
       'enter_from': 'web_live',
       'live_id': '1',
       'web_rid': webRid,
-      'is_need_double_stream': "false",
+      'enter_source': '',
+      'enter_type': '1',
+      'version_code': DouyinRequestParams.enterVersionCodeValue,
+      'is_need_double_stream': "true",
     };
     var targetUrl = DouyinUtils.buildRequestUrl("https://live.douyin.com/webcast/room/web/enter/", queryParams);
     CoreLog.d("targetUrl: $targetUrl");
@@ -978,7 +984,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
         final key = entry['quality_name']?.toString().trim() ?? '';
         final url = entry['url']?.toString().trim() ?? '';
         if (key.isEmpty || url.isEmpty) continue;
-        final normalizedKey = key.toLowerCase();
+        final normalizedKey = _canonicalDouyinKey(key);
         listUrlMap.putIfAbsent(normalizedKey, () => <String>[]);
         listLabelMap.putIfAbsent(normalizedKey, () => key);
         _addPlayableUrl(listUrlMap[normalizedKey]!, url);
@@ -997,7 +1003,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     if (candidateRaw is List) {
       for (final entry in candidateRaw) {
         final value = entry.toString().trim().toLowerCase();
-        if (value.isNotEmpty) candidates.add(value);
+        if (value.isNotEmpty) candidates.add(_canonicalDouyinKey(value));
       }
     }
 
@@ -1006,21 +1012,21 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
     // kept; their duplicate stream URLs are collapsed by the final dedup pass.
     final sdkSchemeKeys = <String>{};
     for (final key in flvMap.keys) {
-      sdkSchemeKeys.add(key.toString().trim().toLowerCase());
+      sdkSchemeKeys.add(_canonicalDouyinKey(key.toString()));
     }
     for (final key in hlsMap.keys) {
-      sdkSchemeKeys.add(key.toString().trim().toLowerCase());
+      sdkSchemeKeys.add(_canonicalDouyinKey(key.toString()));
     }
 
     final descriptors = <String, Map<dynamic, dynamic>>{};
     for (final option in optionQualities) {
       final key = option['sdk_key']?.toString().trim() ?? '';
-      if (key.isNotEmpty) descriptors.putIfAbsent(key.toLowerCase(), () => option);
+      if (key.isNotEmpty) descriptors.putIfAbsent(_canonicalDouyinKey(key), () => option);
     }
     for (final key in <dynamic>{...decodedStreams.keys, ...flvMap.keys, ...hlsMap.keys, ...listUrlMap.keys}) {
       final text = key?.toString().trim() ?? '';
       if (text.isNotEmpty) {
-        descriptors.putIfAbsent(text.toLowerCase(), () => <dynamic, dynamic>{'sdk_key': text});
+        descriptors.putIfAbsent(_canonicalDouyinKey(text), () => <dynamic, dynamic>{'sdk_key': text});
       }
     }
 
@@ -1030,14 +1036,36 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       final descriptor = entry.value;
       if (candidates.isNotEmpty && sdkSchemeKeys.contains(key) && !candidates.contains(key)) continue;
       final urls = <String>[];
-      final stream = _caseInsensitiveMapValue(decodedStreams, key);
-      final main = stream is Map ? stream['main'] : null;
-      if (main is Map) {
-        _addPlayableUrl(urls, main['flv']);
-        _addPlayableUrl(urls, main['hls']);
+      // Collect every alias of this tier (origin+FULL_HD1, hd+HD1…)
+      // from stream_data and both legacy maps, HLS before FLV:
+      // FLV-only English rows black-screened while the Chinese
+      // rows (HLS) played (user screenshot 2026-12-21).
+      Map<dynamic, dynamic>? main;
+      for (final alias in decodedStreams.keys) {
+        if (_canonicalDouyinKey(alias.toString()) != key) continue;
+        final stream = decodedStreams[alias];
+        if (stream is Map && stream['main'] is Map) {
+          main ??= stream['main'] as Map;
+          _addPlayableUrl(urls, (stream['main'] as Map)['hls']);
+        }
       }
-      _addPlayableUrl(urls, _caseInsensitiveMapValue(flvMap, key));
-      _addPlayableUrl(urls, _caseInsensitiveMapValue(hlsMap, key));
+      for (final alias in hlsMap.keys) {
+        if (_canonicalDouyinKey(alias.toString()) == key) {
+          _addPlayableUrl(urls, hlsMap[alias]);
+        }
+      }
+      for (final alias in decodedStreams.keys) {
+        if (_canonicalDouyinKey(alias.toString()) != key) continue;
+        final stream = decodedStreams[alias];
+        if (stream is Map && stream['main'] is Map) {
+          _addPlayableUrl(urls, (stream['main'] as Map)['flv']);
+        }
+      }
+      for (final alias in flvMap.keys) {
+        if (_canonicalDouyinKey(alias.toString()) == key) {
+          _addPlayableUrl(urls, flvMap[alias]);
+        }
+      }
       final listUrls = listUrlMap[key];
       if (listUrls != null) {
         for (final url in listUrls) {
@@ -1045,6 +1073,21 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
         }
       }
       if (urls.isEmpty) continue;
+      // HLS lines play where FLV (HEVC-in-FLV) black-screens, so every
+      // source's HLS candidates must precede its FLV ones. The pull-list
+      // arrays collect Flv before Hls, which inverted this order.
+      final hlsFirst = <String>[
+        ...urls.where((url) => (Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8')),
+        ...urls.where((url) => !(Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8')),
+      ];
+      urls
+        ..clear()
+        ..addAll(hlsFirst);
+      if (!_douyinFallbackLabels.containsKey(key) &&
+          RegExp(r'^[A-Za-z0-9_]+$').hasMatch(key) &&
+          (descriptor['name']?.toString().trim().isEmpty ?? true)) {
+        continue;
+      }
       // Douyin may publish an `ao` entry beside its video renditions. It is
       // an audio-only pull URL (`only_audio=1`), not a selectable video
       // quality. Exposing it in the quality menu produced a raw "ao" button
@@ -1071,17 +1114,30 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
           : level > 0
           ? level * 1000000
           : bitRate ?? 0;
+      // Douyin's web payload carries no explicit codec field, but its FLV
+      // renditions are HEVC-in-FLV: Media3's FLV extractor black-screens on
+      // them while the same tier's HLS line plays (user-verified
+      // 2026-12-21). Tag FLV lines hevc so the engine policy forces mpv for
+      // those lines only; a server codec field, if one appears, wins.
+      final serverCodec = descriptor['codec']?.toString().trim().isNotEmpty == true
+          ? descriptor['codec'].toString().trim()
+          : sdkParams['vcodec']?.toString().trim().isNotEmpty == true
+          ? sdkParams['vcodec'].toString().trim()
+          : 'hevc';
+      final lineCodecs = <String, LiveLineCodecInfo>{
+        for (final url in urls)
+          if ((Uri.tryParse(url)?.path ?? '').toLowerCase().endsWith('.flv'))
+            url: LiveLineCodecInfo(codec: serverCodec, format: 'flv'),
+      };
       qualities.add(
         LivePlayQuality(
           quality: LiveQualityLabel.normalize(
             platform: Sites.douyinSite,
-            rawLabel: configuredName.isNotEmpty
+            rawLabel: configuredName.isNotEmpty && !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(configuredName)
                 ? configuredName
                 : resolutionName.isNotEmpty
                 ? resolutionName
-                : pullListName.isNotEmpty
-                ? pullListName
-                : key,
+                : _douyinFallbackLabels[key] ?? pullListName,
             id: key,
             bitrate: bitRate,
             resolution: resolution,
@@ -1089,6 +1145,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
           id: key.toLowerCase(),
           sort: sort,
           data: List<String>.unmodifiable(urls),
+          lineCodecs: Map<String, LiveLineCodecInfo>.unmodifiable(lineCodecs),
         ),
       );
     }
@@ -1149,6 +1206,27 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       return value == '1' || value == 'true';
     });
   }
+
+  /// Legacy map keys (FULL_HD1/HD1/SD2/SD1) and sdk_key keys
+  /// (origin/hd/sd/ld) name the SAME tiers (official options
+  /// name<->sdk_key, verified live 2026-12-21). Canonicalise so
+  /// the menu never shows duplicate English+Chinese rows.
+  static String _canonicalDouyinKey(String key) => switch (key.trim().toLowerCase()) {
+    'full_hd1' || 'origion' || 'origin' => 'origin',
+    'hd1' || 'hd' => 'hd',
+    'sd2' || 'sd' => 'sd',
+    'sd1' || 'ld' => 'ld',
+    _ => key.trim().toLowerCase(),
+  };
+
+  static const _douyinFallbackLabels = <String, String>{
+    'origin': '原画',
+    'uhd': '蓝光',
+    'hd': '超清',
+    'sd': '高清',
+    'ld': '标清',
+    'md': '流畅',
+  };
 
   static int _douyinQualityRank(String key) => switch (key.toUpperCase()) {
     'ORIGION' || 'ORIGIN' => 6000000,

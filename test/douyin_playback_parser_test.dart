@@ -25,9 +25,9 @@ void main() {
       });
 
       expect(qualities.map((quality) => quality.quality), ['高清', '流畅']);
-      expect(qualities.first.selectionId, 'hd1');
-      expect(qualities.first.data, ['https://cdn.test/hd1.flv', 'https://cdn.test/hd1.m3u8']);
-      expect(qualities.last.data, ['https://cdn.test/sd2.flv', 'https://cdn.test/sd2.m3u8']);
+      expect(qualities.first.selectionId, 'hd');
+      expect(qualities.first.data, ['https://cdn.test/hd1.m3u8', 'https://cdn.test/hd1.flv']);
+      expect(qualities.last.data, ['https://cdn.test/sd2.m3u8', 'https://cdn.test/sd2.flv']);
     });
 
     test('reads pull_data Flv/Hls arrays when legacy maps omit the quality', () {
@@ -49,10 +49,10 @@ void main() {
         },
       });
 
-      expect(qualities.single.selectionId, 'hd1');
+      expect(qualities.single.selectionId, 'hd');
       expect(qualities.single.data, [
-        'https://cdn.test/list.flv',
         'https://cdn.test/list.m3u8',
+        'https://cdn.test/list.flv',
       ]);
     });
 
@@ -162,8 +162,8 @@ void main() {
         },
       });
 
-      expect(qualities.map((quality) => quality.quality), ['原画', '蓝光', '超清', '高清', '标清', '流畅']);
-      expect(qualities.map((quality) => quality.selectionId), ['origin', 'full_hd1', 'hd1', 'sd2', 'sd1', 'md']);
+      expect(qualities.map((quality) => quality.quality), ['原画', '超清', '高清', '标清', '流畅']);
+      expect(qualities.map((quality) => quality.selectionId), ['origin', 'hd', 'sd', 'ld', 'md']);
       expect(qualities.last.sort, 1000000);
     });
 
@@ -184,9 +184,9 @@ void main() {
         },
       });
 
-      expect(qualities.map((quality) => quality.selectionId), ['hd1', 'sd2', 'sd1']);
-      expect(qualities.any((quality) => quality.selectionId == 'full_hd1'), isFalse);
-      expect(qualities.first.data, ['https://cdn.test/hd1.flv', 'https://cdn.test/hd1.m3u8']);
+      expect(qualities.map((quality) => quality.selectionId), ['hd', 'sd', 'ld']);
+      expect(qualities.any((quality) => quality.selectionId == 'origin'), isFalse);
+      expect(qualities.first.data, ['https://cdn.test/hd1.m3u8', 'https://cdn.test/hd1.flv']);
     });
 
     test('uses pull-list quality_name as the label when option and resolution names are absent', () {
@@ -205,7 +205,7 @@ void main() {
 
       expect(qualities.single.selectionId, '超清');
       expect(qualities.single.quality, '超清');
-      expect(qualities.single.data, ['https://cdn.test/list.flv', 'https://cdn.test/list.m3u8']);
+      expect(qualities.single.data, ['https://cdn.test/list.m3u8', 'https://cdn.test/list.flv']);
     });
 
     test('does not expose Douyin audio-only renditions as video quality choices', () {
@@ -241,5 +241,35 @@ void main() {
       expect(qualities.map((quality) => quality.selectionId), ['origin']);
       expect(qualities.single.quality, '原画');
     });
+    test('merges english sdk_key and chinese legacy tiers into one menu', () {
+      final qualities = DouyinSite.parseStreamQualities({
+        'hls_pull_url_map': {
+          'HD1': 'https://cdn.test/hd1.m3u8',
+          'SD2': 'https://cdn.test/sd2.m3u8',
+          'SD1': 'https://cdn.test/sd1.m3u8',
+        },
+        'flv_pull_url': {
+          'origin': 'https://cdn.test/origin.flv',
+          'hd': 'https://cdn.test/hd.flv',
+          'sd': 'https://cdn.test/sd.flv',
+          'ld': 'https://cdn.test/ld.flv',
+        },
+        'live_core_sdk_data': {
+          'pull_data': {
+            'options': {
+              'qualities': [
+                {'name': '标清', 'sdk_key': 'ld', 'level': 1},
+                {'name': '高清', 'sdk_key': 'sd', 'level': 2},
+                {'name': '超清', 'sdk_key': 'hd', 'level': 3},
+                {'name': '原画', 'sdk_key': 'origin', 'level': 5},
+              ],
+            },
+          },
+        },
+      });
+      expect(qualities.map((q) => q.quality), ['原画', '超清', '高清', '标清']);
+      expect(qualities[1].data.first, 'https://cdn.test/hd1.m3u8');
+    });
+
   });
 }

@@ -222,9 +222,7 @@ class DouyuUtils {
   /// real login, and reading only the H5 JWTs would show a signed-in viewer as
   /// signed out.
   static String? sessionToken(String cookie) =>
-      cookieField(cookie, jwtTokenName) ??
-      cookieField(cookie, authTokenName) ??
-      cookieField(cookie, webAuthTokenName);
+      cookieField(cookie, jwtTokenName) ?? cookieField(cookie, authTokenName) ?? cookieField(cookie, webAuthTokenName);
 
   /// Decodes a JWT payload, or returns `null` when the token is not one.
   ///
@@ -297,11 +295,7 @@ class DouyuUtils {
   /// Either source counts: a viewer who pasted everything into the cookie box,
   /// and one who filled the two passport fields separately (which is where they
   /// actually come from) must both work.
-  static ({String? longTerm, String? did}) refreshCredentials(
-    String cookie, {
-    String? longTerm,
-    String? did,
-  }) {
+  static ({String? longTerm, String? did}) refreshCredentials(String cookie, {String? longTerm, String? did}) {
     final resolvedLongTerm = _nonBlank(longTerm) ?? _nonBlank(cookieField(cookie, longTermTokenName)) ?? _storedLtp0();
     // No fallback to the process DID here: a renewal must present the device the
     // login was issued for, and inventing one would only make the passport
@@ -605,6 +599,7 @@ class DouyuUtils {
     int rate = -1,
     String cdn = '',
     String deviceId = defaultDeviceId,
+    String mcid2 = '',
   }) {
     if (!isEncryptionKeyUsable(encryptionKey, nowSeconds: timestampSeconds, safetySeconds: 0)) {
       throw const FormatException('Douyu encryption descriptor is incomplete or expired');
@@ -619,6 +614,12 @@ class DouyuUtils {
       secret = md5.convert(utf8.encode('$secret$key')).toString();
     }
     final auth = md5.convert(utf8.encode('$secret$key$salt')).toString();
+    // Field set mirrors the official web player's getH5PlayV1 form
+    // (2026-12-21 chunk check): the signed part, then
+    // cdn/rate/ver/iar/ive/sov/hevc/fa, plus mcid2 only when the account
+    // cookie carries one. ive/hevc/fa are capability flags the web player
+    // derives locally; this client requests the H.264 non-audio form, so
+    // they stay 0 rather than advertising support it will not use.
     return Uri(
       queryParameters: <String, String>{
         'enc_data': encryptionKey['enc_data'].toString(),
@@ -627,11 +628,13 @@ class DouyuUtils {
         'auth': auth,
         'cdn': cdn,
         'rate': rate.toString(),
-        'hevc': '0',
-        'fa': '0',
-        'ive': '0',
         'ver': 'Douyu_new',
         'iar': '0',
+        'ive': '0',
+        'sov': '0',
+        'hevc': '0',
+        'fa': '0',
+        if (mcid2.trim().isNotEmpty) 'mcid2': mcid2.trim(),
       },
     ).query;
   }
@@ -645,6 +648,9 @@ class DouyuUtils {
       rate: rate,
       cdn: cdn,
       deviceId: effectiveDeviceId(),
+      // The web player appends mcid2 only when its cookie exists; take it
+      // from the stored account cookie the same way, never invent one.
+      mcid2: cookieField(_configuredAccountCookie(), 'mcid2') ?? '',
     );
   }
 

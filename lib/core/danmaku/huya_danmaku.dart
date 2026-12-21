@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pure_live/core/common/core_log.dart';
 import 'package:pure_live/core/site/huya/huya_utils.dart';
+import 'package:pure_live/core/site/huya/huya_request_params.dart';
 import 'package:pure_live/common/models/live_message.dart';
 import 'package:pure_live/pkg/tars/codec/tars_struct.dart';
 import 'package:pure_live/core/common/web_socket_util.dart';
@@ -74,13 +75,20 @@ class HuyaDanmaku implements LiveDanmaku {
 
   WebScoketUtils? webScoketUtils;
 
-  /// Current website heartbeat: `EWSCmdC2S_HeartBeatReq` (20).
-  List<int> get heartbeatData {
+  /// Official `WebSocketCommand` form: iCmdType(0), vData(1),
+  /// lRequestId(2), traceId(3). The website bundle always writes all four
+  /// tags; omitting the last two only worked because TARS tags are optional.
+  static List<int> encodeCommand(int cmdType, List<int> data) {
     final command = TarsOutputStream();
-    command.write(20, 0);
-    command.write(Uint8List(0), 1);
+    command.write(cmdType, 0);
+    command.write(Uint8List.fromList(data), 1);
+    command.write(0, 2);
+    command.write('', 3);
     return command.toUint8List();
   }
+
+  /// Current website heartbeat: `EWSCmdC2S_HeartBeatReq` (20).
+  List<int> get heartbeatData => encodeCommand(20, const <int>[]);
 
   late HuyaDanmakuArgs danmakuArgs;
   int _generation = 0;
@@ -99,6 +107,13 @@ class HuyaDanmaku implements LiveDanmaku {
     webScoketUtils = WebScoketUtils(
       url: serverUrl,
       heartBeatTime: heartbeatTime,
+      // A browser handshake carries Origin/Referer/User-Agent; Dart's
+      // default handshake sent none of them.
+      headers: const <String, dynamic>{
+        'Origin': HuyaRequestParams.baseUrl,
+        'Referer': '${HuyaRequestParams.baseUrl}/',
+        'User-Agent': HuyaRequestParams.kUserAgent,
+      },
       onMessage: (e) {
         if (generation == _generation) decodeMessage(e);
       },
@@ -138,10 +153,9 @@ class HuyaDanmaku implements LiveDanmaku {
       group.write(<String>['live:$uid', 'chat:$uid'], 0);
       group.write('', 1);
 
-      final command = TarsOutputStream();
-      command.write(16, 0); // EWSCmdC2S_RegisterGroupReq
-      command.write(group.toUint8List(), 1);
-      return command.toUint8List();
+      // EWSCmdC2S_RegisterGroupReq; WSRegisterGroupReq is
+      // vGroupId(0) + sToken(1) in the official bundle.
+      return encodeCommand(16, group.toUint8List());
     } catch (e) {
       CoreLog.error(e);
       return [];
@@ -302,11 +316,14 @@ class HuyaDanmaku implements LiveDanmaku {
   }
 }
 
+/// Official `WSPushMessage`: ePushType(0), iUri(1), sMsg(2),
+/// iProtocolType(3), sGroupId(4).
 class HYPushMessage extends TarsStruct {
   int pushType = 0;
   int uri = 0;
   List<int> msg = <int>[];
   int protocolType = 0;
+  String groupId = '';
 
   @override
   void readFrom(TarsInputStream inputStream) {
@@ -314,6 +331,7 @@ class HYPushMessage extends TarsStruct {
     uri = inputStream.read(uri, 1, false);
     msg = inputStream.readBytes(2, false);
     protocolType = inputStream.read(protocolType, 3, false);
+    groupId = inputStream.read(groupId, 4, false);
   }
 
   @override
@@ -325,7 +343,8 @@ class HYPushMessage extends TarsStruct {
       ..pushType = pushType
       ..uri = uri
       ..msg = List<int>.from(msg)
-      ..protocolType = protocolType;
+      ..protocolType = protocolType
+      ..groupId = groupId;
   }
 
   @override
@@ -395,7 +414,8 @@ class HYSender extends TarsStruct {
   @override
   void readFrom(TarsInputStream inputStream) {
     uid = inputStream.read(uid, 0, false);
-    lMid = inputStream.read(lMid, 0, false);
+    // lMid is tag 1; reading tag 0 again silently duplicated the uid.
+    lMid = inputStream.read(lMid, 1, false);
     nickName = inputStream.read(nickName, 2, false);
     gender = inputStream.read(gender, 3, false);
   }

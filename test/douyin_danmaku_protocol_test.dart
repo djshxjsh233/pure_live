@@ -70,6 +70,56 @@ void main() {
       }
     });
 
+    test('im/fetch uri carries the full official field set', () {
+      final uri = DouyinDanmaku.buildFetchUri(
+        DouyinDanmakuArgs(webRid: 'web', roomId: '100', userId: 'guest', cookie: ''),
+        cursor: 'h-1_t-1_r-1_d-1_u-1',
+        internalExt: 'ext',
+        fetchRule: 1,
+        lastRttMs: 42,
+      );
+      expect(uri.path, '/webcast/im/fetch/');
+      final q = uri.queryParameters;
+      for (final key in [
+        'resp_content_type',
+        'did_rule',
+        'aid',
+        'live_id',
+        'app_name',
+        'endpoint',
+        'support_wrds',
+        'user_unique_id',
+        'device_platform',
+        'cookie_enabled',
+        'screen_width',
+        'screen_height',
+        'browser_language',
+        'browser_platform',
+        'browser_name',
+        'browser_version',
+        'browser_online',
+        'tz_name',
+        'identity',
+        'room_id',
+        'version_code',
+        'webcast_sdk_version',
+        'update_version_code',
+        'cursor',
+        'internal_ext',
+        'fetch_rule',
+        'last_rtt',
+        'insert_task_id',
+        'live_reason',
+        'need_persist_msg_count',
+        'im_path',
+      ]) {
+        expect(q.containsKey(key), isTrue, reason: 'missing $key');
+      }
+      expect(q['browser_name'], 'Mozilla');
+      expect(q['browser_version'], DouyinRequestParams.browserVersion);
+      expect(DouyinRequestParams.kDefaultUserAgent, contains('(KHTML, like Gecko)'));
+    });
+
     test('handshake matches the room origin and diagnostics redact the cookie', () {
       final args = DouyinDanmakuArgs(
         webRid: 'web-room',

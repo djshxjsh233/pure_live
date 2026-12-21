@@ -74,14 +74,152 @@ class DouyinDanmaku implements LiveDanmaku {
   late DouyinDanmakuArgs danmakuArgs;
   WebScoketUtils? webScoketUtils;
   int _generation = 0;
+  Timer? _pollTimer;
+  String _cursor = '';
+  String _internalExt = '';
+  int _pollFailStreak = 0;
+  int _lastRttMs = 0;
+  bool _pollConnected = false;
 
+  /// Official connection form (bundle review 2026-12-21): poll
+  /// GET /webcast/im/fetch/ first; cursor/internal_ext/fetch_interval and
+  /// any socket push_server/route_params are server-issued in the
+  /// response. The direct wss push/v2 guess with hard-coded hosts is kept
+  /// only as a fallback when polling repeatedly fails.
   @override
   Future start(dynamic args) async {
     final generation = ++_generation;
+    _pollTimer?.cancel();
+    _pollTimer = null;
     await webScoketUtils?.close();
     webScoketUtils = null;
     if (generation != _generation) return;
     danmakuArgs = args as DouyinDanmakuArgs;
+    markDisconnected();
+    _cursor = 'h-1_t-${DateTime.now().millisecondsSinceEpoch}_r-1_d-1_u-1';
+    _internalExt = '';
+    _pollFailStreak = 0;
+    _lastRttMs = 0;
+    _pollConnected = false;
+    unawaited(_pollLoop(generation));
+  }
+
+  @visibleForTesting
+  static Uri buildFetchUri(
+    DouyinDanmakuArgs args, {
+    required String cursor,
+    required String internalExt,
+    required int fetchRule,
+    required int lastRttMs,
+  }) {
+    return Uri.parse('https://live.douyin.com/webcast/im/fetch/').replace(
+      queryParameters: {
+        'resp_content_type': 'protobuf',
+        'did_rule': '3',
+        'aid': DouyinRequestParams.aidValue,
+        'live_id': '1',
+        'app_name': 'douyin_web',
+        'endpoint': 'live_pc',
+        'support_wrds': '1',
+        'user_unique_id': args.userId,
+        'device_platform': 'web',
+        'cookie_enabled': 'true',
+        'screen_width': '1920',
+        'screen_height': '1080',
+        'browser_language': 'zh-CN',
+        'browser_platform': 'Win32',
+        'browser_name': DouyinRequestParams.browserName,
+        'browser_version': DouyinRequestParams.browserVersion,
+        'browser_online': 'true',
+        'tz_name': 'Asia/Shanghai',
+        'identity': 'audience',
+        'room_id': args.roomId,
+        'version_code': DouyinRequestParams.versionCodeValue,
+        'webcast_sdk_version': DouyinRequestParams.sdkVersion,
+        'update_version_code': DouyinRequestParams.sdkVersion,
+        'cursor': cursor,
+        'internal_ext': internalExt,
+        'fetch_rule': '$fetchRule',
+        'last_rtt': '$lastRttMs',
+        'insert_task_id': '',
+        'live_reason': '',
+        'need_persist_msg_count': '15',
+        'im_path': '/webcast/im/fetch/',
+      },
+    );
+  }
+
+  Future<void> _pollLoop(int generation) async {
+    var first = true;
+    while (generation == _generation) {
+      final started = DateTime.now();
+      var intervalMs = 2000;
+      try {
+        final uri = buildFetchUri(
+          danmakuArgs,
+          cursor: _cursor,
+          internalExt: _internalExt,
+          fetchRule: first ? 1 : 2,
+          lastRttMs: _lastRttMs,
+        );
+        first = false;
+        final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+        try {
+          final request = await client.getUrl(uri);
+          request.headers.set('User-Agent', DouyinRequestParams.kDefaultUserAgent);
+          request.headers.set('Referer', 'https://live.douyin.com/${danmakuArgs.webRid}');
+          request.headers.set('Accept', '*/*');
+          request.headers.set('Accept-Language', 'zh-CN,zh;q=0.9');
+          if (danmakuArgs.cookie.trim().isNotEmpty) {
+            request.headers.set('Cookie', danmakuArgs.cookie);
+          }
+          final response = await request.close().timeout(const Duration(seconds: 15));
+          final bytes = await response.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          _lastRttMs = DateTime.now().difference(started).inMilliseconds;
+          if (generation != _generation) return;
+          if (response.statusCode != 200 || bytes.isEmpty || bytes.first == 0x7b) {
+            throw StateError('im/fetch status=${response.statusCode} bytes=${bytes.length}');
+          }
+          final payload = Response.fromBuffer(bytes);
+          if (payload.cursor.isNotEmpty) _cursor = payload.cursor;
+          if (payload.internalExt.isNotEmpty) _internalExt = payload.internalExt;
+          final fetchInterval = payload.fetchInterval.toInt();
+          if (fetchInterval >= 1000 && fetchInterval <= 10000) intervalMs = fetchInterval;
+          _pollFailStreak = 0;
+          if (!_pollConnected) {
+            _pollConnected = true;
+            markConnected();
+            onReady?.call();
+          }
+          for (final msg in payload.messagesList) {
+            if (generation != _generation) return;
+            if (msg.method == 'WebcastChatMessage') {
+              unPackWebcastChatMessage(msg.payload, envelopeMessageId: msg.msgId.toString());
+            } else if (msg.method == 'WebcastRoomUserSeqMessage') {
+              unPackWebcastRoomUserSeqMessage(msg.payload);
+            }
+          }
+        } finally {
+          client.close(force: true);
+        }
+      } catch (e) {
+        if (generation != _generation) return;
+        _pollFailStreak++;
+        CoreLog.error('douyin danmaku im/fetch failed streak=$_pollFailStreak: $e');
+        if (_pollFailStreak >= 3) {
+          // Polling is not being accepted for this session; fall back to
+          // the legacy signed wss path instead of showing nothing.
+          await _startWebSocketFallback(generation);
+          return;
+        }
+        intervalMs = 2000 * _pollFailStreak;
+      }
+      await Future<void>.delayed(Duration(milliseconds: intervalMs));
+    }
+  }
+
+  Future<void> _startWebSocketFallback(int generation) async {
+    if (generation != _generation) return;
     markDisconnected();
     var ts = DateTime.now().millisecondsSinceEpoch;
     var uri = Uri.parse(serverUrl).replace(
@@ -94,7 +232,8 @@ class DouyinDanmaku implements LiveDanmaku {
         "compress": "gzip",
         // "internal_ext":
         //     "internal_src:dim|wss_push_room_id:${danmakuArgs.roomId}|wss_push_did:${danmakuArgs.userId}|dim_log_id:20230626152702E8F63662383A350588E1|fetch_time:1687764422114|seq:1|wss_info:0-1687764422114-0-0|wrds_kvs:WebcastRoomRankMessage-1687764036509597990_InputPanelComponentSyncData-1687736682345173033_WebcastRoomStatsMessage-1687764414427812578",
-        "cursor": "h-1_t-${ts}_r-1_d-1_u-1",
+        "cursor": _cursor.isNotEmpty ? _cursor : "h-1_t-${ts}_r-1_d-1_u-1",
+        if (_internalExt.isNotEmpty) "internal_ext": _internalExt,
         "host": "https://live.douyin.com",
         "aid": "6383",
         "live_id": "1",
@@ -146,7 +285,7 @@ class DouyinDanmaku implements LiveDanmaku {
         if (generation != _generation) return;
         markConnected();
         onReady?.call();
-        joinRoom(args);
+        joinRoom(danmakuArgs);
       },
       onHeartBeat: () {
         heartbeat();
@@ -288,6 +427,8 @@ class DouyinDanmaku implements LiveDanmaku {
   @override
   Future stop() async {
     _generation++;
+    _pollTimer?.cancel();
+    _pollTimer = null;
     markDisconnected();
     onMessage = null;
     onReconnect = null;

@@ -10,6 +10,7 @@ import 'package:pure_live/core/common/core_log.dart';
 import 'package:pure_live/common/models/live_message.dart';
 import 'package:pure_live/core/common/web_socket_util.dart';
 import 'package:pure_live/core/interface/live_danmaku.dart';
+import 'package:pure_live/core/site/douyu/douyu_utils.dart';
 
 class DouyuDanmaku implements LiveDanmaku {
   DouyuDanmaku({bool Function()? filterSuspectedAutomatedMessages})
@@ -42,12 +43,23 @@ class DouyuDanmaku implements LiveDanmaku {
   Function(String msg)? onClose;
   @override
   Function()? onReady;
+
+  /// Barrage endpoint. The official web client receives its barrage
+  /// server list and group id dynamically over a separate gateway socket
+  /// (m.douyu.com /hgapi/live/gate, then a server-pushed list); this
+  /// client connects to the public barrage proxy directly, so the host
+  /// stays a hard-coded fallback and the group id below starts at the
+  /// public group until the server assigns one.
   String serverUrl = "wss://danmuproxy.douyu.com:8506";
 
   WebScoketUtils? webScoketUtils;
   // ignore: unused_field
   String _roomId = '';
+  String _groupId = '-9999';
   int _generation = 0;
+
+  @visibleForTesting
+  String get debugGroupId => _groupId;
 
   @visibleForTesting
   void debugSetRoomId(String roomId) => _roomId = roomId;
@@ -59,10 +71,19 @@ class DouyuDanmaku implements LiveDanmaku {
     webScoketUtils = null;
     if (generation != _generation) return;
     _roomId = args.toString();
+    _groupId = '-9999';
     markDisconnected();
     webScoketUtils = WebScoketUtils(
       url: serverUrl,
       heartBeatTime: heartbeatTime,
+      // Browser-shaped handshake: without these the socket went out with
+      // no User-Agent/Origin/Referer at all, unlike every other Douyu
+      // request this app makes.
+      headers: <String, dynamic>{
+        'User-Agent': DouyuUtils.userAgent,
+        'Origin': 'https://www.douyu.com',
+        'Referer': 'https://www.douyu.com/$_roomId',
+      },
       onMessage: (e) {
         if (generation == _generation) decodeMessage(e);
       },
@@ -91,7 +112,26 @@ class DouyuDanmaku implements LiveDanmaku {
 
   void joinRoom(dynamic roomId) {
     webScoketUtils?.sendMessage(serializeDouyu("type@=loginreq/roomid@=$roomId/"));
-    webScoketUtils?.sendMessage(serializeDouyu("type@=joingroup/rid@=$roomId/gid@=-9999/"));
+    webScoketUtils?.sendMessage(serializeDouyu("type@=joingroup/rid@=$roomId/gid@=$_groupId/"));
+  }
+
+  /// Adopts a server-assigned barrage group. The official client joins
+  /// with the gid the server pushes instead of a fixed one; when a packet
+  /// for this room carries a different gid, re-join that group. The
+  /// public -9999 group remains the fallback until then.
+  void _adoptGroupId(Map jsonData) {
+    // Only login/group control packets assign a group; a gid riding on an
+    // ordinary chat packet must not bounce the socket between groups.
+    final type = jsonData['type']?.toString() ?? '';
+    if (!type.contains('login') && !type.contains('group')) return;
+    final gid = jsonData['gid']?.toString().trim() ?? '';
+    if (gid.isEmpty || gid == _groupId) return;
+    final packetRoomId = jsonData['rid']?.toString() ?? jsonData['roomid']?.toString() ?? '';
+    if (packetRoomId.isNotEmpty && _roomId.isNotEmpty && packetRoomId != _roomId) return;
+    _groupId = gid;
+    if (_roomId.isNotEmpty) {
+      webScoketUtils?.sendMessage(serializeDouyu("type@=joingroup/rid@=$_roomId/gid@=$_groupId/"));
+    }
   }
 
   @override
@@ -119,6 +159,7 @@ class DouyuDanmaku implements LiveDanmaku {
         if (jsonData is! Map) continue;
 
         final type = jsonData["type"]?.toString();
+        _adoptGroupId(jsonData);
         LiveMessage? liveMsg;
         if (type == "chatmsg") {
           final packetRoomId = jsonData['rid']?.toString() ?? '';

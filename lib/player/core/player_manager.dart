@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:pure_live/core/common/core_log.dart';
+
 import 'dart:async';
 import 'dart:developer';
 import 'dart:math' as math;
@@ -14,6 +16,7 @@ import 'live_stream_geometry_hint.dart';
 import 'portrait_stream_support.dart';
 import '../models/player_state.dart';
 import '../models/player_engine.dart';
+import 'engine_codec_policy.dart';
 import 'engine_fallback_manager.dart';
 import 'playback_lifecycle_coordinator.dart';
 
@@ -1461,28 +1464,56 @@ class PlayerManager {
     refreshPortraitPresentationPolicy(notifyController: false);
     hasError.value = false;
 
+    // Automatic kernel decision for this line (FLV+HEVC forces mpv; see
+    // engine_codec_policy.dart). The override is runtime-only: the stored
+    // user kernel (_defaultEngine/settings) is never rewritten, so switching
+    // back to an ordinary line or another room restores it below.
+    if (_defaultEngine == null) {
+      final String savedKey = SettingsService.to.player.videoPlayerKey.v;
+      final String validKey = normalizeVideoPlayerKeyForPlatform(savedKey, defaultTargetPlatform);
+      _defaultEngine = PlayerConsts.engines[validKey]!;
+    }
+    final userEngine = _defaultEngine!;
+    var decision = decideEngineForLine(
+      userEngine: userEngine,
+      url: url,
+      info: committedSelection?.quality.codecInfoForUrl(url),
+    );
+    if (decision.forced && fallbackManager.isPermanentlyFailed(decision.engine)) {
+      // mpv already exhausted this room's fallback budget; forcing it again
+      // would loop against the existing engine fallback.
+      decision = EngineCodecDecision(
+        engine: userEngine,
+        forced: false,
+        codec: decision.codec,
+        container: decision.container,
+        reason: 'flv-hevc-forced-engine-permanently-failed',
+      );
+    }
+    CoreLog.i('${decision.logLine} user=${userEngine.name} runtime=${_runtimeEngine?.name}');
+
     if (_currentPlayer == null || _runtimeEngine == null) {
-      if (_defaultEngine == null) {
-        final String savedKey = SettingsService.to.player.videoPlayerKey.v;
-        final String validKey = normalizeVideoPlayerKeyForPlatform(savedKey, defaultTargetPlatform);
-
-        _defaultEngine = PlayerConsts.engines[validKey]!;
-      }
-
-      final engine = _defaultEngine!;
-
-      log('No current player, initializing with default engine: $engine', name: 'PlayerManager');
+      log('No current player, initializing with engine: ${decision.engine}', name: 'PlayerManager');
 
       try {
-        await _initializeInternal(engine: engine, audioOnly: audioOnly, sessionId: mySessionId, publishError: false);
+        await _initializeInternal(
+          engine: decision.engine,
+          audioOnly: audioOnly,
+          sessionId: mySessionId,
+          publishError: false,
+        );
+        // _initializeInternal records its engine as the default; restore the
+        // user's kernel so a forced first line does not become the setting.
+        _defaultEngine = userEngine;
       } on PlayerException catch (error) {
+        _defaultEngine = userEngine;
         if (_isSessionValid(mySessionId) && _isPlaybackCommandCurrent(sourceIntentRevision)) {
           await _handleError(error, sessionId: mySessionId);
         }
         return;
       }
-    } else if (_runtimeEngine != _defaultEngine && !_isSwitchingDueToFallback) {
-      await _switchEngineInternal(_defaultEngine!, isManual: false, audioOnly: audioOnly, openCurrentSource: false);
+    } else if (_runtimeEngine != decision.engine && !_isSwitchingDueToFallback) {
+      await _switchEngineInternal(decision.engine, isManual: false, audioOnly: audioOnly, openCurrentSource: false);
     } else if (_runtimeAudioOnly != audioOnly || _requestedAudioOnly != audioOnly) {
       await setAudioOnlyMode(audioOnly);
     }
@@ -1914,8 +1945,10 @@ class PlayerManager {
     var candidateInstalled = false;
 
     try {
-      CoreLog.i('[pm-fix] switch -> ${engine.name} manual=$isManual '
-          'force=$forceRecreate openSrc=$openCurrentSource from=${oldEngine?.name}');
+      CoreLog.i(
+        '[pm-fix] switch -> ${engine.name} manual=$isManual '
+        'force=$forceRecreate openSrc=$openCurrentSource from=${oldEngine?.name}',
+      );
       final suppressFallbackAudio =
           !isManual &&
           engine != PlayerEngine.mediaKit &&

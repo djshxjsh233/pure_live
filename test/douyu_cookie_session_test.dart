@@ -14,7 +14,9 @@ String sessionCookie({
   String tokenName = 'acf_jwt_token',
   Map<String, String> extra = const <String, String>{},
 }) {
-  final payload = base64Url.encode(utf8.encode(jsonEncode(<String, Object?>{'exp': expiresAtSeconds}))).replaceAll('=', '');
+  final payload = base64Url
+      .encode(utf8.encode(jsonEncode(<String, Object?>{'exp': expiresAtSeconds})))
+      .replaceAll('=', '');
   final token = 'header.$payload.signature';
   final fields = <String>[
     'dy_did=$deviceId',
@@ -83,8 +85,14 @@ void main() {
     });
 
     test('expired and live tokens are distinguished', () {
-      expect(DouyuUtils.isSessionExpired(sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: 1)))), isFalse);
-      expect(DouyuUtils.isSessionExpired(sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1)))), isTrue);
+      expect(
+        DouyuUtils.isSessionExpired(sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: 1)))),
+        isFalse,
+      );
+      expect(
+        DouyuUtils.isSessionExpired(sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1)))),
+        isTrue,
+      );
     });
 
     test('renewal needs both LTP0 and the device id the login belongs to', () {
@@ -321,16 +329,18 @@ void main() {
 
   group('Set-Cookie merging', () {
     test('keeps everything the response did not mention', () {
-      final merged = DouyuUtils.mergeSetCookieLines(
-        'dy_did=abc; LTP0=lt; acf_jwt_token=old',
-        <String>['acf_jwt_token=new; Path=/; HttpOnly', 'acf_uid=42; Domain=.douyu.com'],
-      );
+      final merged = DouyuUtils.mergeSetCookieLines('dy_did=abc; LTP0=lt; acf_jwt_token=old', <String>[
+        'acf_jwt_token=new; Path=/; HttpOnly',
+        'acf_uid=42; Domain=.douyu.com',
+      ]);
 
       expect(merged, 'dy_did=abc; LTP0=lt; acf_jwt_token=new; acf_uid=42');
     });
 
     test('drops a field the server cleared instead of resurrecting it', () {
-      final merged = DouyuUtils.mergeSetCookieLines('dy_did=abc; acf_jwt_token=old', <String>['acf_jwt_token=; Path=/']);
+      final merged = DouyuUtils.mergeSetCookieLines('dy_did=abc; acf_jwt_token=old', <String>[
+        'acf_jwt_token=; Path=/',
+      ]);
 
       expect(DouyuUtils.cookieField(merged, 'acf_jwt_token'), isNull);
       expect(DouyuUtils.cookieField(merged, 'dy_did'), 'abc');
@@ -345,10 +355,16 @@ void main() {
 
   group('device id coherence', () {
     test('uses the did the login was issued for, not the process did', () {
-      final cookie = sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: 1)), deviceId: 'did-from-login');
+      final cookie = sessionCookie(
+        expiresAtSeconds: _secondsFromNow(const Duration(hours: 1)),
+        deviceId: 'did-from-login',
+      );
 
       expect(DouyuUtils.effectiveDeviceId(accountCookie: cookie), 'did-from-login');
-      expect(DouyuUtils.cookieHeader(accountCookie: cookie), startsWith('dy_did=did-from-login; acf_did=did-from-login'));
+      expect(
+        DouyuUtils.cookieHeader(accountCookie: cookie),
+        startsWith('dy_did=did-from-login; acf_did=did-from-login'),
+      );
     });
 
     test('falls back to the generated did when the cookie carries none', () {
@@ -358,9 +374,7 @@ void main() {
     });
 
     test('keeps the account fields but never duplicates the did fields', () {
-      final header = DouyuUtils.cookieHeader(
-        accountCookie: 'dy_did=did-a; acf_did=did-b; acf_uid=42; acf_auth=a.b.c',
-      );
+      final header = DouyuUtils.cookieHeader(accountCookie: 'dy_did=did-a; acf_did=did-b; acf_uid=42; acf_auth=a.b.c');
 
       expect(header, 'dy_did=did-a; acf_did=did-a; acf_uid=42; acf_auth=a.b.c');
     });
@@ -407,7 +421,9 @@ void main() {
         persistedAt = savedAt;
       };
 
-      await DouyuUtils.refreshSession(accountCookie: sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1))));
+      await DouyuUtils.refreshSession(
+        accountCookie: sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1))),
+      );
 
       expect(persisted, isNotNull);
       expect(DouyuUtils.cookieField(persisted!, 'acf_jwt_token'), 'fresh');
@@ -452,11 +468,15 @@ void main() {
       DouyuUtils.debugCookiePersister = (cookie, _) => persisted = cookie;
       DouyuUtils.debugCookieFetcher = (_, _) async => <String>['acf_jwt_token=fresh'];
 
-      await DouyuUtils.ensureFreshSession(accountCookie: sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1))));
+      await DouyuUtils.ensureFreshSession(
+        accountCookie: sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1))),
+      );
       expect(persisted, isNotNull);
 
       DouyuUtils.debugCookieFetcher = (_, _) async => throw StateError('offline');
-      await DouyuUtils.ensureFreshSession(accountCookie: sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1))));
+      await DouyuUtils.ensureFreshSession(
+        accountCookie: sessionCookie(expiresAtSeconds: _secondsFromNow(const Duration(hours: -1))),
+      );
       // Reaching here without an exception is the assertion: a failed renewal
       // must leave the request to go out as a guest.
     });
@@ -496,6 +516,33 @@ void main() {
       expect(query, contains('enc_data=enc'));
       expect(query, contains('ver=Douyu_new'));
       expect(query, contains('tt=$now'));
+      // Official web form fields, present even at their 0 defaults.
+      final values = Uri.splitQueryString(query);
+      expect(values['sov'], '0');
+      expect(values['iar'], '0');
+      expect(values['ive'], '0');
+      expect(values['hevc'], '0');
+      expect(values['fa'], '0');
+      expect(values.containsKey('mcid2'), isFalse);
+    });
+
+    test('mcid2 is appended only when the account cookie carries one', () {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final query = DouyuUtils.buildSignedData(
+        encryptionKey: <String, dynamic>{
+          'key': 'k',
+          'rand_str': 'r',
+          'enc_time': 1,
+          'enc_data': 'enc',
+          'is_special': 0,
+          'expire_at': now + 60,
+        },
+        roomId: '9999',
+        timestampSeconds: now,
+        deviceId: 'did-x',
+        mcid2: '42',
+      );
+      expect(Uri.splitQueryString(query)['mcid2'], '42');
     });
   });
 }

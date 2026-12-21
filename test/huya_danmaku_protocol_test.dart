@@ -47,6 +47,9 @@ void main() {
 
       expect(outer.read(0, 0, false), 20);
       expect(outer.readBytes(1, false), isEmpty);
+      // Official WebSocketCommand also writes lRequestId(2) and traceId(3).
+      expect(outer.read(0, 2, false), 0);
+      expect(outer.read('', 3, false), isEmpty);
     });
 
     test('registers the current live and chat room groups', () {
@@ -58,6 +61,20 @@ void main() {
       final inner = TarsInputStream(Uint8List.fromList(outer.readBytes(1, false)));
       expect(inner.readList<String>(<String>[''], 0, false), <String>['live:$uid', 'chat:$uid']);
       expect(inner.read('', 1, false), isEmpty);
+      expect(outer.read(0, 2, false), 0);
+      expect(outer.read('', 3, false), isEmpty);
+    });
+
+    test('sender lMid is tag 1, not a second read of the uid tag', () {
+      final payload = TarsOutputStream()
+        ..write(111, 0)
+        ..write(222, 1)
+        ..write('nick', 2)
+        ..write(1, 3);
+      final sender = HYSender()..readFrom(TarsInputStream(payload.toUint8List()));
+      expect(sender.uid, 111);
+      expect(sender.lMid, 222);
+      expect(sender.nickName, 'nick');
     });
 
     test('decodes current batched URI 8006 as popularity rather than concurrent viewers', () {
