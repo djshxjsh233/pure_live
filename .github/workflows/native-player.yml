@@ -210,6 +210,38 @@ jobs:
             python3 -c "import hashlib,glob; pairs={}; [pairs.setdefault(f.rsplit('-',1)[0],[]).append(hashlib.md5(open(f,'rb').read()).hexdigest()) for f in sorted(glob.glob('evidence/05-douyin-room-*.png'))]; diff=sum(1 for v in pairs.values() if len(v)==2 and v[0]!=v[1]); print(f'douyin rooms screenshot pairs differing: {diff}/{len(pairs)}'); open('evidence/douyin-frame-diff.txt','w').write(str(diff))"
             test "$(( $(cat evidence/douyin-fetch-html-count.txt) + $(cat evidence/douyin-fetch-api-count.txt) ))" -ge 3
             test "$(cat evidence/douyin-frame-diff.txt)" -ge 3
+            # HEVC kernel routing proof: re-enter a Douyin room, open the
+            # quality menu (Chinese labels only), switch to the last line
+            # (FLV lines sort after HLS, so the last line is FLV+HEVC and
+            # must auto-force mpv), then switch back to Line 1 (HLS, user
+            # kernel). Decision lines land in evidence/codec-engine-log.txt.
+            echo aW1wb3J0IG9zLHJlLHN5cwpvcy5zeXN0ZW0oJ2FkYiBzaGVsbCB1aWF1dG9tYXRvciBkdW1wIC9zZGNhcmQvdWkueG1sID4vZGV2L251bGwgMj4mMScpCm9zLnN5c3RlbSgnYWRiIHB1bGwgL3NkY2FyZC91aS54bWwgZXZpZGVuY2UvdWktdGFwLnhtbCA+L2Rldi9udWxsIDI+JjEnKQp0PW9wZW4oJ2V2aWRlbmNlL3VpLXRhcC54bWwnLGVuY29kaW5nPSd1dGYtOCcsZXJyb3JzPSdpZ25vcmUnKS5yZWFkKCkKcGF0dGVybj1zeXMuYXJndlsxXTsgbW9kZT1zeXMuYXJndlsyXSBpZiBsZW4oc3lzLmFyZ3YpPjIgZWxzZSAnZmlyc3QnCmhpdHM9W10KZm9yIG0gaW4gcmUuZmluZGl0ZXIocid0ZXh0PSIoW14iXSopIltePl0qYm91bmRzPSJcWyhcZCspLChcZCspXF1cWyhcZCspLChcZCspXF0iJyx0KToKICAgIGxhYmVsPW0uZ3JvdXAoMSkKICAgIGlmIHJlLmZ1bGxtYXRjaChwYXR0ZXJuLGxhYmVsKToKICAgICAgICB4PShpbnQobS5ncm91cCgyKSkraW50KG0uZ3JvdXAoNCkpKS8vMjsgeT0oaW50KG0uZ3JvdXAoMykpK2ludChtLmdyb3VwKDUpKSkvLzIKICAgICAgICBudW09aW50KHJlLnNlYXJjaChyJ1xkKycsbGFiZWwpLmdyb3VwKCkpIGlmIHJlLnNlYXJjaChyJ1xkKycsbGFiZWwpIGVsc2UgMAogICAgICAgIGhpdHMuYXBwZW5kKChudW0sbGFiZWwseCx5KSkKcHJpbnQoJ3RhcC10ZXh0IGhpdHMnLGhpdHMpCmlmIG5vdCBoaXRzOiBzeXMuZXhpdCgxKQpoaXQ9bWF4KGhpdHMpIGlmIG1vZGU9PSdtYXgnIGVsc2UgaGl0c1swXQpwcmludCgndGFwcGluZycsaGl0KQpvcy5zeXN0ZW0oZidhZGIgc2hlbGwgaW5wdXQgdGFwIHtoaXRbMl19IHtoaXRbM119JykK | base64 -d > evidence/tap_text.py
+            adb shell input tap 270 650; sleep 20
+            adb exec-out screencap -p > evidence/05d-douyin-room-before-menu.png
+            python3 evidence/tap_text.py '原画|蓝光|超清|高清|标清|流畅' || true
+            sleep 3
+            adb exec-out screencap -p > evidence/05e-douyin-quality-menu.png
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml evidence/ui-quality-menu.xml || true
+            grep -o 'text="[^"]*"' evidence/ui-quality-menu.xml | head -30 > evidence/ui-quality-menu-texts.txt || true
+            cat evidence/ui-quality-menu-texts.txt || true
+            adb shell input keyevent 4; sleep 2
+            python3 evidence/tap_text.py 'Line 1' || true
+            sleep 3
+            adb exec-out screencap -p > evidence/05f-douyin-line-menu.png
+            python3 evidence/tap_text.py 'Line [0-9]+' max || true
+            sleep 20
+            adb exec-out screencap -p > evidence/05g-douyin-last-line-a.png; sleep 6
+            adb exec-out screencap -p > evidence/05g-douyin-last-line-b.png
+            python3 evidence/tap_text.py 'Line [0-9]+' max || true
+            sleep 3
+            python3 evidence/tap_text.py 'Line 1' || true
+            sleep 15
+            adb exec-out screencap -p > evidence/05h-douyin-back-line1.png
+            adb shell input keyevent 4; sleep 4
+            adb logcat -d > evidence/logcat-codec-engine.txt
+            grep "codec-engine" evidence/logcat-codec-engine.txt > evidence/codec-engine-log.txt || true
+            cat evidence/codec-engine-log.txt || true
             # Constructed double-failure: go offline, open a Douyin room,
             # expect classified error + retry button instead of black screen,
             # then restore network and tap retry to re-fetch.

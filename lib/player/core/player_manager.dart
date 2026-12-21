@@ -21,7 +21,7 @@ import 'engine_fallback_manager.dart';
 import 'playback_lifecycle_coordinator.dart';
 
 import 'package:floating/floating.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show TargetPlatform, debugPrint, defaultTargetPlatform;
 import 'package:flutter/scheduler.dart';
 
 import '../models/player_exception.dart';
@@ -1491,6 +1491,9 @@ class PlayerManager {
       );
     }
     CoreLog.i('${decision.logLine} user=${userEngine.name} runtime=${_runtimeEngine?.name}');
+    // CoreLog is gated by the persistent-log setting; the routing decision
+    // must stay observable in logcat for field diagnosis.
+    debugPrint('${decision.logLine} user=${userEngine.name} runtime=${_runtimeEngine?.name}');
 
     if (_currentPlayer == null || _runtimeEngine == null) {
       log('No current player, initializing with engine: ${decision.engine}', name: 'PlayerManager');
