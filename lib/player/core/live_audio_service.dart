@@ -110,6 +110,7 @@ class LiveAudioService {
     int? sessionId,
     bool Function()? isSourceCurrent,
     double Function()? targetVolume,
+    Stream<bool>? desiredPlayingStream,
   }) async {
     if (isSourceCurrent?.call() == false) return;
     final revision = ++_bindingRevision;
@@ -120,7 +121,12 @@ class LiveAudioService {
       final handler = await _ensureInitialized();
       if (!isCurrent()) return;
       if (handler != null && (!identical(_boundPlayer, player) || _boundSessionId != sessionId)) {
-        await handler.setPlayer(player, isSourceCurrent: isSourceCurrent, targetVolume: targetVolume);
+        await handler.setPlayer(
+          player,
+          isSourceCurrent: isSourceCurrent,
+          targetVolume: targetVolume,
+          desiredPlayingStream: desiredPlayingStream,
+        );
         if (!isCurrent()) return;
         _boundPlayer = player;
         _boundSessionId = sessionId;

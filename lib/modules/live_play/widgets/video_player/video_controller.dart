@@ -946,7 +946,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsBinding {
   }
 
   void sendDanmaku(LiveMessage msg) {
-    _danmakuManager.sendDanmaku(msg, _playerManager.isPlayingNow, _playerManager.isCompactModeActive);
+    _danmakuManager.sendDanmaku(msg, _playerManager.desiredPlaying, _playerManager.isCompactModeActive);
   }
 
   bool handleDanmakuPointer(Offset globalPosition, {required bool longPress}) {

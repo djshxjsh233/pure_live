@@ -42,6 +42,7 @@ class LiveAudioHandler extends BaseAudioHandler {
     UnifiedPlayer player, {
     bool Function()? isSourceCurrent,
     double Function()? targetVolume,
+    Stream<bool>? desiredPlayingStream,
   }) async {
     final revision = ++_bindingRevision;
     // A slow native pause in the previous binding must not block the new
@@ -56,7 +57,7 @@ class LiveAudioHandler extends BaseAudioHandler {
     _sourceIsCurrent = isSourceCurrent;
     _targetVolume = targetVolume;
     await previous?.cancel();
-    if (_ownsBinding(player, revision)) _listenPlayState(player, revision);
+    if (_ownsBinding(player, revision)) _listenPlayState(player, revision, desiredPlayingStream);
   }
 
   bool _ownsBinding(UnifiedPlayer player, int revision) =>
@@ -175,8 +176,12 @@ class LiveAudioHandler extends BaseAudioHandler {
   }
 
   /// 监听播放状态同步到通知栏
-  void _listenPlayState(UnifiedPlayer player, int revision) {
-    _playStateSubscription = player.onPlaying.listen((playing) {
+  ///
+  /// Driven by user intent when the manager supplies it: a buffering stall
+  /// flips native isPlaying to false, which must not flip the notification
+  /// to the play action or drop the keep-alive foreground service mid-stall.
+  void _listenPlayState(UnifiedPlayer player, int revision, Stream<bool>? desiredPlayingStream) {
+    _playStateSubscription = (desiredPlayingStream ?? player.onPlaying).listen((playing) {
       if (!_ownsBinding(player, revision)) return;
       final keepAlive =
           playing &&

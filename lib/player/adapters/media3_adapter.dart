@@ -83,6 +83,12 @@ class Media3Adapter
     switch (raw['type']) {
       case 'state':
         if (!_acceptSourceEvents) return;
+        // Transition-only logcat evidence for buffering behaviour (stall
+        // frequency/duration) without the persistent-log setting.
+        debugPrint(
+          '[media3-buffer] state=${raw['state']} '
+          'playing=${_playingSubject.value}',
+        );
         switch (raw['state']) {
           case 'buffering':
             _loadingSubject.add(true);
@@ -99,6 +105,12 @@ class Media3Adapter
       case 'playing':
         if (!_acceptSourceEvents) return;
         final playing = raw['playing'] == true;
+        if (playing != _playingSubject.value) {
+          debugPrint(
+            '[media3-buffer] playing=$playing '
+            'state=${_stateSubject.value.name}',
+          );
+        }
         _playingSubject.add(playing);
         if (playing) {
           _loadingSubject.add(false);

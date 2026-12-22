@@ -246,7 +246,18 @@ class PlayerManager {
   Future<void> _playerLifecycleQueue = Future.value();
   int _sessionId = 0;
   int _playbackIntentRevision = 0;
-  bool _playbackRequested = false;
+  bool _playbackRequestedValue = false;
+
+  /// User playback intent. Buffering flips the native `isPlaying` to false
+  /// without any user pause, so every write syncs [desiredPlaying] for the
+  /// icon/toggle/notification/danmaku surfaces; [isPlayingNow] stays the
+  /// native truth for watchdogs and diagnostics only.
+  bool get _playbackRequested => _playbackRequestedValue;
+  set _playbackRequested(bool value) {
+    _playbackRequestedValue = value;
+    _syncDesiredPlaying();
+  }
+
   bool _playbackIntentEstablished = false;
   bool _videoPresentationVisible = true;
   // Native buffering is independent of the loading UI written by recovery.
@@ -440,6 +451,7 @@ class PlayerManager {
 
   final _stateSubject = BehaviorSubject<PlayerState>.seeded(PlayerState.idle);
   final _playingSubject = BehaviorSubject<bool>.seeded(false);
+  final _desiredPlayingSubject = BehaviorSubject<bool>.seeded(false);
   final _loadingSubject = BehaviorSubject<bool>.seeded(false);
   final _completeSubject = BehaviorSubject<bool>.seeded(false);
   final _errorSubject = PublishSubject<PlayerException>();
@@ -508,6 +520,23 @@ class PlayerManager {
   Stream<int?> get width => _widthSubject.stream;
   Stream<int?> get height => _heightSubject.stream;
   bool get isPlayingNow => _playingSubject.value;
+
+  /// Whether playback should be running by user intent: requested and not
+  /// held by a lifecycle/audio-interruption suspension. A buffering stall
+  /// (native playing=false) keeps this true, so controls never flash the
+  /// play icon or invert toggle during a stall.
+  bool get desiredPlaying => _playbackRequested && _playbackSuspensions.isEmpty;
+  Stream<bool> get onDesiredPlaying => _desiredPlayingSubject.stream;
+
+  void _syncDesiredPlaying() {
+    if (_desiredPlayingSubject.isClosed) return;
+    final value = desiredPlaying;
+    if (_desiredPlayingSubject.value != value) {
+      debugPrint('[playback-intent] desiredPlaying=$value nativePlaying=$isPlayingNow');
+      _desiredPlayingSubject.add(value);
+    }
+  }
+
   bool get isAudioOnlyMode => _runtimeAudioOnly;
   bool get desiredAudioOnlyMode => _requestedAudioOnly;
 
@@ -542,6 +571,7 @@ class PlayerManager {
     }
     final token = (sessionId: _sessionId, intentRevision: _playbackIntentRevision);
     _playbackSuspensions.add(reason);
+    _syncDesiredPlaying();
     _cancelContinuityRecovery();
     _cancelVideoFrameStallRecovery();
     _cancelTransientLiveRetry();
@@ -550,6 +580,7 @@ class PlayerManager {
     if (isPlayingNow || player.isPlayingNow) await player.pause();
     if (_disposed || _isClosing || _sessionId != token.sessionId) {
       _playbackSuspensions.remove(reason);
+      _syncDesiredPlaying();
       return null;
     }
     return token;
@@ -566,6 +597,7 @@ class PlayerManager {
         !_playbackSuspensions.remove(reason)) {
       return false;
     }
+    _syncDesiredPlaying();
     if (_playbackSuspensions.isNotEmpty || isPlayingNow || player.isPlayingNow) {
       _restoreVideoOutputAfterForeground(player);
       return true;
@@ -1287,6 +1319,7 @@ class PlayerManager {
       _appFloatingSession = null;
     }
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _sameEngineRecoveryAttempts = 0;
     _transientLiveRetryAttempts = 0;
     _cancelTransientLiveRetry();
@@ -1647,6 +1680,7 @@ class PlayerManager {
     _playbackIntentRevision++;
     _cancelPendingSourceInputs();
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _sameEngineRecoveryAttempts = 0;
     _transientLiveRetryAttempts = 0;
     _cancelTransientLiveRetry();
@@ -1893,6 +1927,7 @@ class PlayerManager {
           sessionId: request.sessionId,
           isSourceCurrent: () => _isPlayerEventCurrent(request.player, request.sessionId),
           targetVolume: () => currentFloatRoom?.getSavedVolume() ?? 1.0,
+          desiredPlayingStream: onDesiredPlaying,
         );
       }
       if (_disposed || _isClosing || !identical(_currentPlayer, request.player) || request.sessionId != _sessionId) {
@@ -2852,7 +2887,9 @@ class PlayerManager {
 
   Future<void> togglePlayPause() async {
     if (_currentPlayer == null) return;
-    if (isPlayingNow) {
+    // Intent, not native state: toggling during a buffering stall must
+    // pause, not re-issue play and leave the user unable to stop.
+    if (desiredPlaying) {
       await pause();
     } else {
       await resume();
@@ -2866,6 +2903,7 @@ class PlayerManager {
     _playbackIntentRevision++;
     _cancelPendingSourceInputs();
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _cancelContinuityRecovery();
     _cancelVideoFrameStallRecovery();
     _cancelTransientLiveRetry();
@@ -2888,6 +2926,7 @@ class PlayerManager {
     _playbackIntentEstablished = true;
     _playbackIntentRevision++;
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _cancelContinuityRecovery();
     await player.play();
     _armVideoFrameStallRecovery(player, _sessionId);
@@ -3196,8 +3235,8 @@ class PlayerManager {
                           child: IgnorePointer(
                             ignoring: !isHovered.value,
                             child: StreamBuilder<bool>(
-                              stream: onPlaying,
-                              initialData: isPlayingNow,
+                              stream: onDesiredPlaying,
+                              initialData: desiredPlaying,
                               builder: (context, snapshot) {
                                 var isPlay = snapshot.data ?? true;
                                 return IconButton(
@@ -3385,8 +3424,8 @@ class PlayerManager {
                     opacity: isHovered.value ? 1 : 0,
                     duration: const Duration(milliseconds: 200),
                     child: StreamBuilder<bool>(
-                      stream: onPlaying,
-                      initialData: isPlayingNow,
+                      stream: onDesiredPlaying,
+                      initialData: desiredPlaying,
                       builder: (context, snapshot) {
                         var isPlay = snapshot.data ?? true;
                         return IconButton(
@@ -3736,6 +3775,7 @@ class PlayerManager {
     _clearSourceCommitState();
     _cancelPendingSourceInputs();
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _cancelContinuityRecovery();
     _cancelVideoFrameStallRecovery();
     _cancelTransientLiveRetry();
@@ -3893,6 +3933,7 @@ class PlayerManager {
     _playbackIntentRevision++;
     _cancelPendingSourceInputs();
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _sameEngineRecoveryAttempts = 0;
     _transientLiveRetryAttempts = 0;
     _cancelTransientLiveRetry();
@@ -4458,6 +4499,7 @@ class PlayerManager {
     _cancelTransientLiveRetry();
     _playbackRequested = false;
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _cancelContinuityRecovery();
     _cancelVideoFrameStallRecovery();
     _sourceReadyTimer?.cancel();
@@ -4834,6 +4876,7 @@ class PlayerManager {
     _cancelPendingSourceInputs();
     _playbackRequested = false;
     _playbackSuspensions.clear();
+    _syncDesiredPlaying();
     _cancelContinuityRecovery();
     _cancelVideoFrameStallRecovery();
     _cancelTransientLiveRetry();
@@ -4866,6 +4909,7 @@ class PlayerManager {
     await Future.wait([
       _stateSubject.close(),
       _playingSubject.close(),
+      _desiredPlayingSubject.close(),
       _loadingSubject.close(),
       _completeSubject.close(),
       _errorSubject.close(),

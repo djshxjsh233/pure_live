@@ -282,7 +282,7 @@ class MultiviewController extends GetxController {
       await manager.closeAppFloating();
       return;
     }
-    if (manager.isPlayingNow) {
+    if (manager.desiredPlaying) {
       await manager.pause();
     }
   }

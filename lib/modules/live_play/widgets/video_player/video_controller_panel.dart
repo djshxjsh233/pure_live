@@ -215,7 +215,7 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                     // as in other video apps. Desktop clicks keep revealing them.
                     if (PlatformUtils.isMobile &&
                         controller.showController.value &&
-                        GlobalPlayerService.instance.player.isPlayingNow) {
+                        GlobalPlayerService.instance.player.desiredPlaying) {
                       controller.toggleController();
                       return;
                     }
@@ -224,7 +224,7 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                     // tap on a paused surface keeps the historical resume
                     // behavior as well.
                     controller.enableController();
-                    if (!GlobalPlayerService.instance.player.isPlayingNow) {
+                    if (!GlobalPlayerService.instance.player.desiredPlaying) {
                       GlobalPlayerService.instance.player.togglePlayPause();
                     }
                   },
@@ -1525,10 +1525,10 @@ class PlayPauseButton extends StatelessWidget {
     final playerManager = GlobalPlayerService.instance.player;
 
     return StreamBuilder<bool>(
-      stream: playerManager.onPlaying.distinct(),
-      initialData: playerManager.isPlayingNow,
+      stream: playerManager.onDesiredPlaying.distinct(),
+      initialData: playerManager.desiredPlaying,
       builder: (context, snapshot) {
-        final isPlaying = snapshot.data ?? playerManager.isPlayingNow;
+        final isPlaying = snapshot.data ?? playerManager.desiredPlaying;
         return IconButton(
           key: const ValueKey('player-play-pause-action'),
           tooltip: i18n(isPlaying ? 'multiview_pause' : 'multiview_play'),

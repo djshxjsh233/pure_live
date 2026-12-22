@@ -14,7 +14,8 @@ void main() {
     });
     expect(properties['cache'], 'yes');
     expect(properties['cache-on-disk'], 'no');
-    expect(double.parse(properties['cache-secs']!), lessThanOrEqualTo(6));
+    expect(properties['cache-secs'], '15');
+    expect(properties['demuxer-readahead-secs'], '8');
     expect(properties['demuxer-max-bytes'], '${32 * 1024 * 1024}');
     expect(properties['demuxer-max-back-bytes'], '${4 * 1024 * 1024}');
     expect(properties['demuxer-donate-buffer'], 'no', reason: 'past packets must not consume the forward reserve');
@@ -23,8 +24,8 @@ void main() {
   test('live player keeps a bounded low-latency native buffer budget', () {
     expect(LiveBufferPolicy.forwardBytes, 32 * 1024 * 1024);
     expect(LiveBufferPolicy.backBytes, 4 * 1024 * 1024);
-    expect(LiveBufferPolicy.readaheadSeconds, 2);
-    expect(LiveBufferPolicy.cacheSeconds, 6);
+    expect(LiveBufferPolicy.readaheadSeconds, 8);
+    expect(LiveBufferPolicy.cacheSeconds, 15);
     expect(LiveBufferPolicy.forwardBytes + LiveBufferPolicy.backBytes, lessThanOrEqualTo(36 * 1024 * 1024));
   });
 

@@ -10,9 +10,12 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -56,8 +59,13 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
         private var lastFrameEmitMs = 0L
 
         private fun buildPlayer(): ExoPlayer {
+            // minBuffer must cover the HLS live target offset (10s) or the
+            // player can never hold its live-edge distance; the old
+            // 2s/12s/1s/1.5s budget resumed on a near-empty buffer, so one
+            // network dip became a stall-play-stall cycle. Resume only
+            // after 5s is buffered again.
             val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(2000, 12000, 1000, 1500)
+                .setBufferDurationsMs(15000, 50000, 2500, 5000)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
             val exo = ExoPlayer.Builder(context!!)
@@ -132,8 +140,11 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
             lastAudioOnly = audioOnly
             val httpFactory = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(10000)
-                .setReadTimeoutMs(15000)
+                .setConnectTimeoutMs(5000)
+                // 8s read timeout stays inside the manager's 12s buffering
+                // watchdog, so a dead segment fails (and retries below)
+                // before the whole stream is torn down and reopened.
+                .setReadTimeoutMs(8000)
             val userAgent = headers.entries.firstOrNull {
                 it.key.equals("User-Agent", ignoreCase = true)
             }?.value
@@ -143,15 +154,31 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
 
             val mediaSourceFactory = DefaultMediaSourceFactory(context!!)
                 .setDataSourceFactory(httpFactory)
+                .setLoadErrorHandlingPolicy(LiveLoadErrorHandlingPolicy())
+            // HLS segments arrive in multi-second chunks; a 4s target
+            // offset sits inside one segment, so normal segment cadence
+            // reads as repeated stalls. Hold 10s behind the live edge
+            // (6s..20s window) and correct drift gently. Progressive FLV
+            // has no segment cadence and keeps the tighter offset.
+            val isHls = url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+            val liveConfiguration = if (isHls) {
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(10000)
+                    .setMinOffsetMs(6000)
+                    .setMaxOffsetMs(20000)
+                    .setMinPlaybackSpeed(0.97f)
+                    .setMaxPlaybackSpeed(1.03f)
+                    .build()
+            } else {
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(4000)
+                    .setMinPlaybackSpeed(0.95f)
+                    .setMaxPlaybackSpeed(1.08f)
+                    .build()
+            }
             val mediaItem = MediaItem.Builder()
                 .setUri(url)
-                .setLiveConfiguration(
-                    MediaItem.LiveConfiguration.Builder()
-                        .setTargetOffsetMs(4000)
-                        .setMinPlaybackSpeed(0.95f)
-                        .setMaxPlaybackSpeed(1.08f)
-                        .build(),
-                )
+                .setLiveConfiguration(liveConfiguration)
                 .build()
             player.setMediaSource(mediaSourceFactory.createMediaSource(mediaItem))
             setAudioOnly(audioOnly)
@@ -364,5 +391,32 @@ class NativeMedia3PlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
     private fun requirePlayer(call: MethodCall): NativePlayer {
         val id = call.argument<Int>("id") ?: -1
         return players[id] ?: throw IllegalStateException("NativeMedia3 player $id not found")
+    }
+}
+
+/**
+ * Segment-level retry for live loads: up to 3 retries with exponential
+ * backoff (0.5s/1s/2s) so a transient segment failure recovers in place
+ * instead of surfacing as a player error that reopens the whole stream.
+ * 403/404 mean the signed URL or segment is gone; retrying only delays
+ * the manager's line failover, so fail fast.
+ */
+private class LiveLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
+    override fun getMinimumLoadableRetryCount(dataType: Int): Int = MAX_RETRIES
+
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        val exception = loadErrorInfo.exception
+        if (exception is HttpDataSource.InvalidResponseCodeException &&
+            (exception.responseCode == 403 || exception.responseCode == 404)
+        ) {
+            return C.TIME_UNSET
+        }
+        if (loadErrorInfo.errorCount > MAX_RETRIES) return C.TIME_UNSET
+        return BASE_DELAY_MS shl (loadErrorInfo.errorCount - 1).coerceAtLeast(0)
+    }
+
+    private companion object {
+        const val MAX_RETRIES = 3
+        const val BASE_DELAY_MS = 500L
     }
 }

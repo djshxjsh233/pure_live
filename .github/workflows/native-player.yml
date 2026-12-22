@@ -242,6 +242,29 @@ jobs:
             adb logcat -d > evidence/logcat-codec-engine.txt
             grep "codec-engine" evidence/logcat-codec-engine.txt > evidence/codec-engine-log.txt || true
             cat evidence/codec-engine-log.txt || true
+            # Throttled-network Douyin long play: fill the buffer at full
+            # speed, then clamp the emulator link to 256 kbps for ~50s.
+            # Evidence only (non-fatal): buffering transition counts and
+            # playback-intent flips in logcat prove whether the enlarged
+            # Media3 buffer absorbs the dip without a false pause.
+            adb shell input tap 270 650; sleep 25
+            adb exec-out screencap -p > evidence/05i-douyin-throttle-before.png
+            adb emu network speed 256 || true
+            adb emu network delay 300 || true
+            sleep 45
+            adb exec-out screencap -p > evidence/05i-douyin-throttle-a.png; sleep 8
+            adb exec-out screencap -p > evidence/05i-douyin-throttle-b.png
+            adb emu network speed full || true
+            adb emu network delay none || true
+            sleep 15
+            adb exec-out screencap -p > evidence/05i-douyin-throttle-recovered.png
+            adb shell input keyevent 4; sleep 4
+            adb logcat -d > evidence/logcat-throttle.txt
+            grep -c "media3-buffer. state=buffering" evidence/logcat-throttle.txt > evidence/throttle-buffering-count.txt || true
+            grep -c "playback-intent. desiredPlaying=false" evidence/logcat-throttle.txt > evidence/throttle-intent-false-count.txt || true
+            grep -E "media3-buffer|playback-intent" evidence/logcat-throttle.txt | tail -40 > evidence/throttle-buffer-log.txt || true
+            cat evidence/throttle-buffering-count.txt evidence/throttle-intent-false-count.txt || true
+            cat evidence/throttle-buffer-log.txt || true
             # Constructed double-failure: go offline, open a Douyin room,
             # expect classified error + retry button instead of black screen,
             # then restore network and tap retry to re-fetch.
