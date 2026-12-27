@@ -19,6 +19,7 @@ import 'package:pure_live/player/models/player_error_type.dart';
 import 'package:pure_live/core/interface/live_site.dart';
 import 'package:pure_live/core/common/hls_source_query_policy.dart';
 import 'package:pure_live/core/site/huya/huya_transport_policy.dart';
+import 'package:pure_live/core/site/douyin/douyin_site.dart';
 import 'package:pure_live/modules/live_play/states/load_type.dart';
 import 'package:pure_live/common/utils/latest_async_value_queue.dart';
 import 'package:pure_live/modules/live_play/states/live_play_state.dart';
@@ -87,6 +88,26 @@ int resolveAppliedQualityIndex({
   final applied = appliedQualityData.toString();
   final index = qualities.indexWhere((quality) => quality.selectionId.toString() == applied);
   return index < 0 ? fallback : index;
+}
+
+/// Douyin default-tier cap: 原画/蓝光 (FULL_HD1, 1080p60 ~8Mbps) opens
+/// only when the user picks it in the quality menu. The automatic
+/// default stops at 超清 (hd) so long playback does not stall on the
+/// heaviest line; measured 2026-12-27. Qualities are high-to-low, so
+/// the cap is the first index at or below hd. Returns [index] unchanged
+/// for other platforms or when no capped tier exists.
+@visibleForTesting
+int capDouyinDefaultQualityIndex({
+  required String siteId,
+  required List<LivePlayQuality> qualities,
+  required int index,
+}) {
+  if (siteId != Sites.douyinSite || qualities.isEmpty) return index;
+  final capIndex = qualities.indexWhere(
+    (quality) => const {'hd', 'sd', 'ld', 'md'}.contains(quality.selectionId.toString().toLowerCase()),
+  );
+  if (capIndex < 0) return index;
+  return index < capIndex ? capIndex : index;
 }
 
 List<LivePlayQuality> _qualityChoicesWithConfirmation(
@@ -324,6 +345,9 @@ class PlayerController extends GetxController {
       if (requestedIndex < 0) {
         requestedIndex = choices.length;
         choices.add(requested);
+      }
+      if (site.id == Sites.douyinSite) {
+        DouyinSite.noteLineFailure(webRid: room.roomId ?? '', failedUrl: request.currentUrl);
       }
       final resolution = await liveSite.resolvePlayUrlsForRecovery(detail: room, quality: requested);
       final urls = resolution.urls;
@@ -623,7 +647,14 @@ class PlayerController extends GetxController {
     final matchedIndex = availableQualities.indexOf(userPrefer);
 
     if (matchedIndex != -1) {
-      _main.updatePlayer(currentQuality: matchedIndex, hasUseDefaultResolution: true);
+      _main.updatePlayer(
+        currentQuality: capDouyinDefaultQualityIndex(
+          siteId: currentSite.id,
+          qualities: playQualites,
+          index: matchedIndex,
+        ),
+        hasUseDefaultResolution: true,
+      );
       return;
     }
 
@@ -632,7 +663,10 @@ class PlayerController extends GetxController {
     final preferRatio = preferLevel / (systemResolutions.length - 1);
     final targetIndex = (preferRatio * (availableQualities.length - 1)).round().clamp(0, availableQualities.length - 1);
 
-    _main.updatePlayer(currentQuality: targetIndex, hasUseDefaultResolution: true);
+    _main.updatePlayer(
+      currentQuality: capDouyinDefaultQualityIndex(siteId: currentSite.id, qualities: playQualites, index: targetIndex),
+      hasUseDefaultResolution: true,
+    );
   }
 
   Future<void> _getPlayUrl({required int loadEpoch, required LiveRoom room, required Site site}) async {
@@ -714,6 +748,9 @@ class PlayerController extends GetxController {
     try {
       final requestedQualityValue = before.qualites[requestedQuality];
       final refreshSignedSource = site.liveSite is LivePlayRecoveryResolver;
+      if (refreshSignedSource && site.id == Sites.douyinSite) {
+        DouyinSite.noteManualSelection(room.roomId ?? '');
+      }
       final resolution = refreshSignedSource
           ? await site.liveSite.resolvePlayUrlsForRecovery(detail: room, quality: requestedQualityValue)
           : type == ReloadDataType.changeQuality || before.ownedSource != null

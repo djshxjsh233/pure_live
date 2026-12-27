@@ -42,7 +42,7 @@ class DouyinRoomFetchException implements Exception {
   String toString() => userMessage;
 }
 
-class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
+class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecoveryResolver {
   @override
   String id = Sites.douyinSite;
 
@@ -931,7 +931,26 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
 
   @override
   Future<List<LivePlayQuality>> getPlayQualites({required LiveRoom detail}) async {
-    return parseStreamQualities(detail.data);
+    // A fresh room open resets the FLV adaptation counters for that
+    // room; recovery resolution does not pass through here.
+    final openedRoom = detail.roomId ?? '';
+    _flvFailureCounts.remove(openedRoom);
+    _hlsStickyRooms.remove(openedRoom);
+    _recoveryState.remove(openedRoom);
+    final qualities = parseStreamQualities(detail.data);
+    // One line of evidence per room open: tier order, first-line protocol
+    // and server codec, so a lag report can be matched to the exact line.
+    CoreLog.d(
+      'douyin qualities room=${detail.roomId} '
+      '${qualities.map((q) {
+        final urls = q.data is List ? q.data as List : const [];
+        final first = urls.isEmpty ? '' : urls.first.toString();
+        final protocol = (Uri.tryParse(first)?.path ?? '').toLowerCase().contains('.m3u8') ? 'hls' : 'flv';
+        final codec = q.lineCodecs[first]?.codec ?? '';
+        return '${q.selectionId}:$protocol/${codec.isEmpty ? '?' : codec}';
+      }).join(' ')}',
+    );
+    return qualities;
   }
 
   /// Resolves Douyin qualities by their stable `sdk_key`.
@@ -1037,33 +1056,40 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
       if (candidates.isNotEmpty && sdkSchemeKeys.contains(key) && !candidates.contains(key)) continue;
       final urls = <String>[];
       // Collect every alias of this tier (origin+FULL_HD1, hd+HD1…)
-      // from stream_data and both legacy maps, HLS before FLV:
-      // FLV-only English rows black-screened while the Chinese
-      // rows (HLS) played (user screenshot 2026-12-21).
+      // from stream_data and both legacy maps, FLV before HLS.
+      // Measured 2026-12-27 on live rooms (US egress, so HLS numbers
+      // carry node variance): FLV first frame stable 0.5-1.7s, HLS
+      // 2.7-14.5s across repeats (playlist fetch plus 4s segments), and
+      // current tiers are H.264, so FLV
+      // plays on Media3 directly. The old HLS-first order (2026-12-21,
+      // when FLV rows were mis-tagged HEVC) made every start and channel
+      // switch wait on HLS segments. Recovery advances to the HLS line of
+      // the same tier before any quality downgrade, which covers the
+      // intermittent CDN FLV EOF seen in the same measurement.
       Map<dynamic, dynamic>? main;
       for (final alias in decodedStreams.keys) {
         if (_canonicalDouyinKey(alias.toString()) != key) continue;
         final stream = decodedStreams[alias];
         if (stream is Map && stream['main'] is Map) {
           main ??= stream['main'] as Map;
-          _addPlayableUrl(urls, (stream['main'] as Map)['hls']);
-        }
-      }
-      for (final alias in hlsMap.keys) {
-        if (_canonicalDouyinKey(alias.toString()) == key) {
-          _addPlayableUrl(urls, hlsMap[alias]);
-        }
-      }
-      for (final alias in decodedStreams.keys) {
-        if (_canonicalDouyinKey(alias.toString()) != key) continue;
-        final stream = decodedStreams[alias];
-        if (stream is Map && stream['main'] is Map) {
           _addPlayableUrl(urls, (stream['main'] as Map)['flv']);
         }
       }
       for (final alias in flvMap.keys) {
         if (_canonicalDouyinKey(alias.toString()) == key) {
           _addPlayableUrl(urls, flvMap[alias]);
+        }
+      }
+      for (final alias in decodedStreams.keys) {
+        if (_canonicalDouyinKey(alias.toString()) != key) continue;
+        final stream = decodedStreams[alias];
+        if (stream is Map && stream['main'] is Map) {
+          _addPlayableUrl(urls, (stream['main'] as Map)['hls']);
+        }
+      }
+      for (final alias in hlsMap.keys) {
+        if (_canonicalDouyinKey(alias.toString()) == key) {
+          _addPlayableUrl(urls, hlsMap[alias]);
         }
       }
       final listUrls = listUrlMap[key];
@@ -1073,16 +1099,13 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
         }
       }
       if (urls.isEmpty) continue;
-      // HLS lines play where FLV (HEVC-in-FLV) black-screens, so every
-      // source's HLS candidates must precede its FLV ones. The pull-list
-      // arrays collect Flv before Hls, which inverted this order.
-      final hlsFirst = <String>[
-        ...urls.where((url) => (Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8')),
-        ...urls.where((url) => !(Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8')),
-      ];
+      // The pull-list arrays can interleave protocols; enforce FLV before
+      // HLS across every source while keeping each protocol's own order.
+      bool isHls(String url) => (Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8');
+      final flvFirst = <String>[...urls.where((url) => !isHls(url)), ...urls.where(isHls)];
       urls
         ..clear()
-        ..addAll(hlsFirst);
+        ..addAll(flvFirst);
       if (!_douyinFallbackLabels.containsKey(key) &&
           RegExp(r'^[A-Za-z0-9_]+$').hasMatch(key) &&
           (descriptor['name']?.toString().trim().isEmpty ?? true)) {
@@ -1114,12 +1137,17 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
           : level > 0
           ? level * 1000000
           : bitRate ?? 0;
-      // Douyin's web payload carries no explicit codec field, but its FLV
-      // renditions are HEVC-in-FLV: Media3's FLV extractor black-screens on
-      // them while the same tier's HLS line plays (user-verified
-      // 2026-12-21). Tag FLV lines hevc so the engine policy forces mpv for
-      // those lines only; a server codec field, if one appears, wins.
-      final serverCodec = descriptor['codec']?.toString().trim().isNotEmpty == true
+      // The qualities descriptor reports the real codec as `v_codec`
+      // (`264`/`265`); stream_data sdk_params may carry `vcodec`. Live
+      // rooms measured 2026-12-27 are H.264 on every tier, so FLV opens
+      // on the user's engine (Media3) instead of being forced to mpv.
+      // Only when the server gives no codec evidence at all do we keep
+      // the historical HEVC assumption, because Media3's FLV extractor
+      // black-screens on HEVC-in-FLV (user-verified 2026-12-21) while
+      // mpv plays it.
+      final serverCodec = descriptor['v_codec']?.toString().trim().isNotEmpty == true
+          ? descriptor['v_codec'].toString().trim()
+          : descriptor['codec']?.toString().trim().isNotEmpty == true
           ? descriptor['codec'].toString().trim()
           : sdkParams['vcodec']?.toString().trim().isNotEmpty == true
           ? sdkParams['vcodec'].toString().trim()
@@ -1242,6 +1270,154 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver {
   Future<List<String>> getPlayUrls({required LiveRoom detail, required LivePlayQuality quality}) async {
     final data = quality.data;
     return data is List ? data.map((url) => url.toString()).where((url) => url.isNotEmpty).toList(growable: false) : [];
+  }
+
+  // Long-play recovery state, per room: when the last recovery ran and
+  // which tier it applied. A stall that returns soon after a recovery
+  // means the current tier/line is not sustainable on this network, so
+  // the next recovery steps one tier down instead of reopening the same
+  // heavy line forever. Sustained playback (no recovery for
+  // [recoveryResetWindow]) or a manual quality raise resets the ladder,
+  // so the downgrade never oscillates back up on its own.
+  static const Duration recoveryDowngradeWindow = Duration(minutes: 3);
+  static const Duration recoveryResetWindow = Duration(minutes: 10);
+  static final Map<String, ({DateTime at, String appliedId})> _recoveryState = {};
+
+  @visibleForTesting
+  static void resetRecoveryStateForTesting() {
+    _recoveryState.clear();
+    _flvFailureCounts.clear();
+    _hlsStickyRooms.clear();
+  }
+
+  // Per-room FLV adaptation for this viewing session. FLV is not
+  // generally broken (5/6 measured rooms clean, 20s pulls complete);
+  // one CDN node intermittently EOFs. First FLV failure recovers with
+  // a fresh signed FLV URL (new node); a second FLV failure in the
+  // same room sticks this viewing to same-tier HLS instead of
+  // bouncing back to FLV and stalling again. Opening a room resets
+  // its counters, so switching rooms starts from FLV again.
+  static final Map<String, int> _flvFailureCounts = {};
+  static final Set<String> _hlsStickyRooms = {};
+
+  static bool _isHlsUrl(String url) => (Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8');
+
+  /// Records that the line the player was on just failed. Called by the
+  /// playback controller before recovery resolution, with the exact
+  /// URL that stalled, so only real FLV failures count.
+  static void noteLineFailure({required String webRid, required String? failedUrl}) {
+    if (webRid.isEmpty || failedUrl == null || failedUrl.isEmpty || _isHlsUrl(failedUrl)) return;
+    final count = (_flvFailureCounts[webRid] ?? 0) + 1;
+    _flvFailureCounts[webRid] = count;
+    if (count >= 2 && _hlsStickyRooms.add(webRid)) {
+      CoreLog.d('douyin flv sticky-hls room=$webRid flvFailures=$count');
+    }
+  }
+
+  @visibleForTesting
+  static bool hlsStickyForTesting(String webRid) => _hlsStickyRooms.contains(webRid);
+
+  // Manual quality/line switches reuse the recovery resolver to get a
+  // fresh signed URL; they are not stalls and must not trigger the
+  // automatic downgrade or HLS stickiness. The controller marks the
+  // room before a manual switch and the resolver consumes the mark.
+  static final Set<String> _manualSelectionRooms = {};
+
+  static void noteManualSelection(String webRid) {
+    if (webRid.isEmpty) return;
+    _manualSelectionRooms.add(webRid);
+    _flvFailureCounts.remove(webRid);
+    _hlsStickyRooms.remove(webRid);
+  }
+
+  /// Orders recovery lines for the room's adaptation state: FLV first
+  /// normally, HLS first once the room is sticky.
+  @visibleForTesting
+  static List<String> orderRecoveryUrls(String webRid, List<String> urls) {
+    if (!_hlsStickyRooms.contains(webRid)) return urls;
+    return <String>[...urls.where(_isHlsUrl), ...urls.where((url) => !_isHlsUrl(url))];
+  }
+
+  /// Picks the tier a recovery should open: the requested tier normally,
+  /// one step below the last applied tier when recoveries keep recurring
+  /// inside [recoveryDowngradeWindow]. [qualities] is high-to-low.
+  @visibleForTesting
+  static LivePlayQuality recoveryQualityFor({
+    required List<LivePlayQuality> qualities,
+    required String requestedId,
+    required DateTime now,
+    required ({DateTime at, String appliedId})? lastRecovery,
+  }) {
+    LivePlayQuality? byId(String id) {
+      for (final quality in qualities) {
+        if (quality.selectionId.toString() == id) return quality;
+      }
+      return null;
+    }
+
+    final requested = byId(requestedId) ?? qualities.first;
+    if (lastRecovery == null) return requested;
+    final sinceLast = now.difference(lastRecovery.at);
+    if (sinceLast > recoveryResetWindow) return requested;
+    final lastApplied = byId(lastRecovery.appliedId);
+    if (lastApplied == null) return requested;
+    // A manual raise above the last applied tier is the user taking
+    // control again; respect it instead of dragging them back down.
+    if (requested.sort > lastApplied.sort) return requested;
+    if (sinceLast > recoveryDowngradeWindow) return requested;
+    // Recurring stall: step below the lower of requested/last applied.
+    final ceiling = requested.sort <= lastApplied.sort ? requested : lastApplied;
+    for (final quality in qualities) {
+      if (quality.sort < ceiling.sort) return quality;
+    }
+    return qualities.last;
+  }
+
+  /// Stall/EOF recovery: re-run the enter API for a fresh signed URL
+  /// (and possibly a different CDN node) instead of reopening the dead
+  /// line. The manager advances FLV -> HLS within the tier on its second
+  /// attempt; recurring recoveries additionally step the tier down via
+  /// [recoveryQualityFor] so long playback stays smooth.
+  @override
+  Future<LivePlayUrlResolution> resolvePlayUrlsForRecoveryRaw({
+    required LiveRoom detail,
+    required LivePlayQuality quality,
+  }) async {
+    final webRid = detail.roomId ?? '';
+    final fresh = await getRoomDetailByWebRid(webRid);
+    final qualities = parseStreamQualities(fresh.data);
+    if (qualities.isEmpty) {
+      CoreLog.d('douyin recovery room=$webRid no playable stream');
+      return const LivePlayUrlResolution(urls: <String>[]);
+    }
+    final now = DateTime.now();
+    final manual = _manualSelectionRooms.remove(webRid);
+    final applied = manual
+        ? qualities.firstWhere(
+            (candidate) => candidate.selectionId.toString() == quality.selectionId.toString(),
+            orElse: () => qualities.first,
+          )
+        : recoveryQualityFor(
+            qualities: qualities,
+            requestedId: quality.selectionId.toString(),
+            now: now,
+            lastRecovery: _recoveryState[webRid],
+          );
+    if (!manual) {
+      _recoveryState[webRid] = (at: now, appliedId: applied.selectionId.toString());
+    }
+    final rawUrls = applied.data is List
+        ? (applied.data as List).map((url) => url.toString()).where((url) => url.isNotEmpty).toList(growable: false)
+        : const <String>[];
+    final urls = orderRecoveryUrls(webRid, rawUrls);
+    final protocols = urls
+        .map((url) => (Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8') ? 'hls' : 'flv')
+        .join(',');
+    CoreLog.d(
+      'douyin recovery room=$webRid requested=${quality.selectionId} '
+      'applied=${applied.selectionId} protocols=$protocols lines=${urls.length}',
+    );
+    return LivePlayUrlResolution(urls: urls, appliedQualityData: applied.selectionId, lineCodecs: applied.lineCodecs);
   }
 
   @override

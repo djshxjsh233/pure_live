@@ -8,9 +8,11 @@ import 'package:pure_live/core/utils/douyin/douyin_utils.dart';
 
 class DouyinSearch {
   static const String host = 'https://live.douyin.com';
+  // Same browser identity the signed params claim (Chrome/134); the old
+  // Chrome/120 UA disagreed with browser_version in the a_bogus query.
   static const String userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+      '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
   static const Map<String, dynamic> defaultHeaders = {
     'User-Agent': userAgent,
@@ -21,6 +23,14 @@ class DouyinSearch {
   static String _cookie = '';
   static Future<String>? _cookieRequest;
   static String _configuredCookieSnapshot = '';
+  static DateTime? _anonymousCookieAt;
+  static DateTime? _loginWallAt;
+
+  /// Anonymous search answers status_code 2483 (login wall). Cache that
+  /// verdict briefly so repeat searches go straight to the partition /
+  /// live-scan fallback instead of burning two signed requests each time.
+  static const Duration loginWallTtl = Duration(minutes: 10);
+  static const Duration anonymousCookieTtl = Duration(minutes: 30);
 
   /// Test seam: drops the cached cookie so the next lookup re-reads settings.
   @visibleForTesting
@@ -28,7 +38,13 @@ class DouyinSearch {
     _cookie = '';
     _cookieRequest = null;
     _configuredCookieSnapshot = '';
+    _anonymousCookieAt = null;
+    _loginWallAt = null;
   }
+
+  @visibleForTesting
+  static bool loginWallFreshForTesting(DateTime? seenAt, DateTime now) =>
+      seenAt != null && now.difference(seenAt) >= Duration.zero && now.difference(seenAt) < loginWallTtl;
 
   /// Test seam: the headers a search request would carry right now.
   @visibleForTesting
@@ -55,7 +71,9 @@ class DouyinSearch {
       _cookie = '';
     }
 
-    if (_cookie.isNotEmpty) {
+    final cookieFresh =
+        _anonymousCookieAt != null && DateTime.now().difference(_anonymousCookieAt!) < anonymousCookieTtl;
+    if (_cookie.isNotEmpty && cookieFresh) {
       return _cookie;
     }
 
@@ -65,6 +83,7 @@ class DouyinSearch {
 
       if (cookie.isNotEmpty) {
         _cookie = cookie;
+        _anonymousCookieAt = DateTime.now();
       }
 
       return _cookie;
@@ -124,11 +143,7 @@ class DouyinSearch {
   /// them through [DouyinUtils.buildRequestUrl] so a fresh anonymous ttwid
   /// session still returns search cards instead of a 2483/empty risk-control
   /// answer.
-  static Future<dynamic> _getSignedSearchJson(
-    String baseUrl,
-    Map<String, dynamic> params,
-    String keyword,
-  ) async {
+  static Future<dynamic> _getSignedSearchJson(String baseUrl, Map<String, dynamic> params, String keyword) async {
     final headers = await _getHeaders(keyword);
     final signedUrl = DouyinUtils.buildRequestUrl(baseUrl, params);
     return HttpClient.instance.getJson(signedUrl, header: headers);
@@ -292,10 +307,12 @@ class DouyinSearch {
         (raw['status'] is num ? (raw['status'] as num).toInt() : int.tryParse(raw['status']?.toString() ?? '') ?? 0) ==
         2;
 
-    // Keep a deterministic identity. A millisecond timestamp produced invalid
-    // room links, changed between refreshes and could collide for adjacent
-    // results. The internal room id is a stable fallback when web_rid is absent.
-    final realWebRid = webRid.isNotEmpty ? webRid : roomId;
+    // No usable web_rid: drop the card instead of keying it by the
+    // one-session internal room id, which cannot be reopened as a
+    // web_rid and poisons favorites/history identity (Easy-live parity).
+    final fallbackWebRid = _firstNonEmpty([fallback['web_rid']]);
+    final realWebRid = webRid.isNotEmpty ? webRid : fallbackWebRid;
+    if (realWebRid.isEmpty) return null;
 
     final avatar = _firstNonEmpty([getFirstUrl(avatarThumbList), getFirstUrl(avatarList)]);
 
@@ -318,6 +335,11 @@ class DouyinSearch {
   }
 
   static List<LiveRoom> _extractSearchVideos(dynamic payload) {
+    // The live-search endpoint returns data as a list; the general
+    // endpoint has also answered with a map carrying lives/list.
+    if (payload is Map) {
+      payload = payload['lives'] ?? payload['list'];
+    }
     if (payload is! List) {
       return [];
     }
@@ -357,7 +379,7 @@ class DouyinSearch {
   @visibleForTesting
   static List<LiveRoom> parseSearchPayloadForTesting(dynamic payload) => _extractSearchVideos(payload);
 
-  static Future<List<LiveRoom>> _searchByLiveApi(String keyword, int page, int pageSize) async {
+  static Future<(List<LiveRoom>, int)> _searchByLiveApi(String keyword, int page, int pageSize) async {
     final count = pageSize.clamp(1, 50).toInt();
     final offset = count * (page - 1);
 
@@ -376,17 +398,15 @@ class DouyinSearch {
       'os_version': '10',
     };
 
-    final result = await _getSignedSearchJson(
-      'https://www.douyin.com/aweme/v1/web/live/search/',
-      params,
-      keyword,
-    );
+    final result = await _getSignedSearchJson('https://www.douyin.com/aweme/v1/web/live/search/', params, keyword);
 
-    if (result is! Map || result['status_code'] != 0) return [];
-    return _extractSearchVideos(result['data']);
+    if (result is! Map) return (const <LiveRoom>[], -1);
+    final statusCode = int.tryParse(result['status_code']?.toString() ?? '') ?? -1;
+    if (statusCode != 0) return (const <LiveRoom>[], statusCode);
+    return (_extractSearchVideos(result['data']), 0);
   }
 
-  static Future<List<LiveRoom>> _searchByGeneralApi(String keyword, int page, int pageSize) async {
+  static Future<(List<LiveRoom>, int)> _searchByGeneralApi(String keyword, int page, int pageSize) async {
     final count = pageSize.clamp(1, 50).toInt();
     final offset = count * (page - 1);
 
@@ -407,8 +427,10 @@ class DouyinSearch {
       keyword,
     );
 
-    if (result is! Map || result['status_code'] != 0) return [];
-    return _extractSearchVideos(result['data']);
+    if (result is! Map) return (const <LiveRoom>[], -1);
+    final statusCode = int.tryParse(result['status_code']?.toString() ?? '') ?? -1;
+    if (statusCode != 0) return (const <LiveRoom>[], statusCode);
+    return (_extractSearchVideos(result['data']), 0);
   }
 
   static Future<List<LiveRoom>> _searchByPartition(String keyword, int page, int pageSize) async {
@@ -609,29 +631,32 @@ class DouyinSearch {
     }
 
     try {
-      try {
-        final result = await _searchByLiveApi(kw, normalizedPage, normalizedPageSize);
-
-        if (result.isNotEmpty) {
-          return result;
+      // Signed index first, unless a recent 2483 login-wall verdict is
+      // still fresh. On 2483 the second endpoint answers the same wall,
+      // so skip it and go straight to partition/live-scan fallback.
+      if (!loginWallFreshForTesting(_loginWallAt, DateTime.now())) {
+        var anyEndpointOk = false;
+        for (final endpoint in [_searchByLiveApi, _searchByGeneralApi]) {
+          try {
+            final (rooms, statusCode) = await endpoint(kw, normalizedPage, normalizedPageSize);
+            CoreLog.d('douyin search keyword=$kw status=$statusCode hits=${rooms.length}');
+            if (statusCode == 0) anyEndpointOk = true;
+            if (rooms.isNotEmpty) return rankSearchResults(rooms, kw);
+            if (statusCode == 2483) {
+              if (!anyEndpointOk) _loginWallAt = DateTime.now();
+              break;
+            }
+          } catch (e) {
+            CoreLog.error(e);
+          }
         }
-      } catch (e) {
-        CoreLog.error(e);
-      }
-
-      try {
-        final result = await _searchByGeneralApi(kw, normalizedPage, normalizedPageSize);
-
-        if (result.isNotEmpty) {
-          return result;
-        }
-      } catch (e) {
-        CoreLog.error(e);
+      } else {
+        CoreLog.d('douyin search keyword=$kw login-wall cached, fallback only');
       }
 
       final partitionRooms = await _searchByPartition(kw, normalizedPage, normalizedPageSize);
       if (partitionRooms.isNotEmpty) {
-        return partitionRooms;
+        return rankSearchResults(partitionRooms, kw);
       }
 
       // Douyin's keyword search API answers anonymous visitors with
@@ -665,6 +690,20 @@ class DouyinSearch {
     return 0;
   }
 
+  /// Exact nickname/title first for index and partition results too,
+  /// keeping every hit (unlike the live-scan ranker, which filters).
+  @visibleForTesting
+  static List<LiveRoom> rankSearchResults(List<LiveRoom> rooms, String keyword) {
+    final scored = <(int, int, LiveRoom)>[
+      for (var i = 0; i < rooms.length; i++) (liveScanScore(rooms[i], keyword), i, rooms[i]),
+    ];
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      return byScore != 0 ? byScore : a.$2.compareTo(b.$2);
+    });
+    return scored.map((entry) => entry.$3).toList(growable: false);
+  }
+
   @visibleForTesting
   static List<LiveRoom> rankLiveScanMatches(Iterable<LiveRoom> rooms, String keyword) {
     final scored = <(int, int, LiveRoom)>[];
@@ -695,7 +734,10 @@ class DouyinSearch {
       final envelope = _asMap(item);
       if (envelope == null) continue;
       final raw = _parseRawLiveData(envelope);
-      final room = _normalizeSearchItem(raw, fallback: {'nickname': envelope['nickname'], 'title': envelope['title']});
+      final room = _normalizeSearchItem(
+        raw,
+        fallback: {'nickname': envelope['nickname'], 'title': envelope['title'], 'web_rid': envelope['web_rid']},
+      );
       if (room == null || room.roomId == null || !seen.add(room.roomId!)) continue;
       rooms.add(room);
     }

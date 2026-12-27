@@ -1,7 +1,7 @@
 name: pure_live
 description: 纯粹直播,一款开源的第三方多平台直播聚合播放器.
 publish_to: none
-version: 3.1.30+4129
+version: 3.1.31+4130
 
 environment:
   sdk: ^3.13.0
@@ -13,7 +13,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  hashlib: ^4.2.3 # 哈希计算工具
+  hashlib: ^4.2.6 # 哈希计算工具
   crypto: ^3.0.7 # 加密解密工具库
   pointycastle: ^4.0.0 # 克拉克拉官方分享链接 AES-CBC 读取
   crypto_simple: ^3.0.0 # 简易加密工具
@@ -21,12 +21,12 @@ dependencies:
   html_unescape: ^2.0.0 # HTML转义字符解码
   brotli: ^1.0.0 # Brotli压缩解压
   equatable: ^3.0.0
-  xml: ^7.0.1 # XML parser
+  xml: ^7.4.0 # XML parser
   string_similarity: ^2.0.0
   fuzzywuzzy: ^1.1.6
   scrollview_observer: ^1.27.3
   flutter_reorderable_grid_view: ^5.6.0
-  pro_mpack: ^3.2.0
+  pro_mpack: ^3.3.0
   share_plus: ^13.1.0
   photo_view: ^0.15.0
   flutter_json: ^0.2.0
@@ -66,13 +66,13 @@ dependencies:
     path: ./third_party/media_kit_video
 
   audio_service: ^0.18.18 # 后台音频服务
-  audio_service_win: ^0.1.0
+  audio_service_win: ^0.1.1
   audio_session: ^0.2.3 # 音频会话管理
   # prefetch gates pin the Android and Windows archive hashes.
   bonsoir: ^7.1.5 # 局域网同步
 
   # -------------------------- UI组件/界面样式 --------------------------
-  flutter_svg: ^2.2.1 # SVG图片渲染
+  flutter_svg: ^2.5.1 # 2.6.0 conflicts with flutter_launcher_icons cli_util pin # SVG图片渲染
   lottie: ^3.6.1 #动画
   cached_network_image: ^4.0.2 # 网络图片缓存
   dynamic_color: ^2.1.0 # 动态主题色
@@ -83,7 +83,7 @@ dependencies:
   flex_color_picker: ^4.0.0 # 颜色选择器
   bordered_text: ^3.0.2 # 带边框文字
   flutter_color: ^2.1.1 # 颜色工具
-  syncfusion_flutter_sliders: ^36.1.28 # 滑块组件
+  syncfusion_flutter_sliders: ^36.1.30 # 滑块组件
   markdown_widget: ^2.3.2+8 # Markdown渲染
 
   # -------------------------- 图标/字体 --------------------------
@@ -119,8 +119,8 @@ dependencies:
     path: plugins/built_in_kotlin/mobile_scanner # Local AGP 9 Built‑in Kotlin patch
 
   # -------------------------- 数据存储/数据库 --------------------------
-  hive_ce: ^2.20.0 # Hive本地数据库
-  hive_ce_flutter: ^2.3.3 # Hive Flutter集成
+  hive_ce: ^2.26.7 # Hive本地数据库
+  hive_ce_flutter: ^2.6.4 # Hive Flutter集成
   flutter_cache_manager: ^3.4.5 # 通用缓存管理
 
   # -------------------------- 文件/路径/存储 --------------------------
@@ -195,8 +195,8 @@ dependency_overrides:
   share_handler_android:
     path: plugins/built_in_kotlin/share_handler_android # share_handler Android本地兼容补丁
   hooks: ^2.2.0 # Native Assets 构建 hooks 兼容
-  code_assets: ^2.1.0 
-  xml: ^7.0.1 # webdav_client xml7兼容
+  code_assets: ^2.2.0 
+  xml: ^7.4.0 # webdav_client xml7兼容
   wakelock_plus: ^1.4.0 
   screen_retriever:
     git:

@@ -9,19 +9,18 @@ import 'package:pure_live/player/utils/player_consts.dart';
 
 @visibleForTesting
 String defaultVideoPlayerKeyForPlatform(TargetPlatform platform) => switch (platform) {
-      TargetPlatform.android => 'media3',
-      TargetPlatform.iOS => 'mpv',
-      _ => 'mpv',
-    };
+  TargetPlatform.android => 'media3',
+  TargetPlatform.iOS => 'mpv',
+  _ => 'mpv',
+};
 
 List<String> availableVideoPlayerKeysForPlatform(TargetPlatform platform) => switch (platform) {
-      // Native Media3 PlatformView engine is Android-only.
-      TargetPlatform.android => PlayerConsts.engines.keys.toList(growable: false),
-      TargetPlatform.iOS =>
-        PlayerConsts.engines.keys.where((key) => key != 'media3').toList(growable: false),
-      // Desktop and iOS ship libmpv only; Media3 is Android-only.
-      _ => const <String>['mpv'],
-    };
+  // Native Media3 PlatformView engine is Android-only.
+  TargetPlatform.android => PlayerConsts.engines.keys.toList(growable: false),
+  TargetPlatform.iOS => PlayerConsts.engines.keys.where((key) => key != 'media3').toList(growable: false),
+  // Desktop and iOS ship libmpv only; Media3 is Android-only.
+  _ => const <String>['mpv'],
+};
 
 String normalizeVideoPlayerKeyForPlatform(String key, TargetPlatform platform) {
   final availableKeys = availableVideoPlayerKeysForPlatform(platform);
@@ -42,8 +41,11 @@ class PlayerSettingsController extends GetxController {
   // Media3 engine as the new default; later manual switches are respected.
   final RxBool media3DefaultMigrated = hiveBool('media3DefaultMigrated', false);
 
-  final RxString preferResolution = hiveString('preferResolution', PlayerConsts.resolutions.first);
-  final RxString preferResolutionCellular = hiveString('preferResolutionCellular', PlayerConsts.resolutions.first);
+  final RxString preferResolution = hiveString('preferResolution', PlayerConsts.defaultResolution);
+  final RxString preferResolutionCellular = hiveString('preferResolutionCellular', PlayerConsts.defaultResolution);
+  // One-time migration marker: installs that still carry the old 原画
+  // default move to the 超清 cap; a later manual 原画 choice is respected.
+  final RxBool hdDefaultMigrated = hiveBool('hdDefaultMigrated', false);
 
   final RxBool enableCodec = hiveBool('enableCodec', true);
   final RxBool playerCompatMode = hiveBool('playerCompatMode', false);
@@ -125,6 +127,13 @@ class PlayerSettingsController extends GetxController {
       media3DefaultMigrated.v = true;
       videoPlayerKey.v = 'media3';
     }
+    if (!hdDefaultMigrated.v) {
+      hdDefaultMigrated.v = true;
+      if (preferResolution.v == '原画') preferResolution.v = PlayerConsts.defaultResolution;
+      if (preferResolutionCellular.v == '原画') {
+        preferResolutionCellular.v = PlayerConsts.defaultResolution;
+      }
+    }
     final normalizedPlayerKey = normalizeVideoPlayerKeyForPlatform(videoPlayerKey.v, defaultTargetPlatform);
     if (videoPlayerKey.v != normalizedPlayerKey) videoPlayerKey.v = normalizedPlayerKey;
     _normalizeMpvSettingsForPlatform(defaultTargetPlatform);
@@ -153,7 +162,7 @@ class PlayerSettingsController extends GetxController {
 
   static String normalizePreferredResolution(String value) {
     final normalized = value.trim();
-    return PlayerConsts.resolutions.contains(normalized) ? normalized : PlayerConsts.resolutions.first;
+    return PlayerConsts.resolutions.contains(normalized) ? normalized : PlayerConsts.defaultResolution;
   }
 
   void _repairPlaybackPreferences() {
@@ -274,8 +283,8 @@ class PlayerSettingsController extends GetxController {
     audioOutputDriver.v = 'auto';
     videoHardwareDecoder.v = 'auto';
     enableRtxVsr.v = false;
-    preferResolution.v = PlayerConsts.resolutions.first;
-    preferResolutionCellular.v = PlayerConsts.resolutions.first;
+    preferResolution.v = PlayerConsts.defaultResolution;
+    preferResolutionCellular.v = PlayerConsts.defaultResolution;
     useHardStopOnExit.v = false;
   }
 
@@ -320,10 +329,10 @@ class PlayerSettingsController extends GetxController {
         defaultTargetPlatform,
       ),
       'preferResolution': normalizePreferredResolution(
-        typed<String>(json['preferResolution'] ?? PlayerConsts.resolutions.first),
+        typed<String>(json['preferResolution'] ?? PlayerConsts.defaultResolution),
       ),
       'preferResolutionCellular': normalizePreferredResolution(
-        typed<String>(json['preferResolutionCellular'] ?? PlayerConsts.resolutions.first),
+        typed<String>(json['preferResolutionCellular'] ?? PlayerConsts.defaultResolution),
       ),
       'enableCodec': typed<bool>(json['enableCodec'] ?? true),
       'playerCompatMode': defaultTargetPlatform == TargetPlatform.android
@@ -416,10 +425,10 @@ class PlayerSettingsController extends GetxController {
         defaultTargetPlatform,
       ),
       'preferResolution': normalizePreferredResolution(
-        (player['preferResolution'] ?? PlayerConsts.resolutions.first) as String,
+        (player['preferResolution'] ?? PlayerConsts.defaultResolution) as String,
       ),
       'preferResolutionCellular': normalizePreferredResolution(
-        (player['preferResolutionCellular'] ?? PlayerConsts.resolutions.first) as String,
+        (player['preferResolutionCellular'] ?? PlayerConsts.defaultResolution) as String,
       ),
       'enableCodec': player['enableCodec'] ?? true,
       'playerCompatMode': defaultTargetPlatform == TargetPlatform.android ? player['playerCompatMode'] ?? false : false,

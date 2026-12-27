@@ -209,7 +209,7 @@ void main() {
       expect(PlayerSettingsController.normalizeVideoFitIndex(5), 5);
       expect(PlayerSettingsController.normalizeVideoFitIndex(6), 0);
       expect(PlayerSettingsController.normalizePreferredResolution('流畅'), '流畅');
-      expect(PlayerSettingsController.normalizePreferredResolution('retired-quality'), PlayerConsts.resolutions.first);
+      expect(PlayerSettingsController.normalizePreferredResolution('retired-quality'), PlayerConsts.defaultResolution);
 
       final parsed = PlayerSettingsController.parseConfig({
         'videoFitIndex': 99,
@@ -221,10 +221,10 @@ void main() {
       });
 
       expect(parsed['videoFitIndex'], 0);
-      expect(parsed['preferResolution'], PlayerConsts.resolutions.first);
-      expect(parsed['preferResolutionCellular'], PlayerConsts.resolutions.first);
+      expect(parsed['preferResolution'], PlayerConsts.defaultResolution);
+      expect(parsed['preferResolutionCellular'], PlayerConsts.defaultResolution);
       expect(extracted['videoFitIndex'], 0);
-      expect(extracted['preferResolution'], PlayerConsts.resolutions.first);
+      expect(extracted['preferResolution'], PlayerConsts.defaultResolution);
       expect(extracted['preferResolutionCellular'], '流畅');
       expect(() => PlayerSettingsController.parseConfig({'videoFitIndex': '5'}), throwsA(isA<TypeError>()));
       expect(() => PlayerSettingsController.parseConfig({'preferResolution': 42}), throwsA(isA<TypeError>()));
@@ -239,16 +239,16 @@ void main() {
 
       expect(settings.videoFitIndex.value, 0);
       expect(settings.resolvedVideoFitIndex, 0);
-      expect(settings.preferResolution.value, PlayerConsts.resolutions.first);
-      expect(settings.resolvedPreferResolution, PlayerConsts.resolutions.first);
-      expect(settings.preferResolutionCellular.value, PlayerConsts.resolutions.first);
-      expect(settings.resolvedPreferResolutionCellular, PlayerConsts.resolutions.first);
+      expect(settings.preferResolution.value, PlayerConsts.defaultResolution);
+      expect(settings.resolvedPreferResolution, PlayerConsts.defaultResolution);
+      expect(settings.preferResolutionCellular.value, PlayerConsts.defaultResolution);
+      expect(settings.resolvedPreferResolutionCellular, PlayerConsts.defaultResolution);
 
       await Future<void>.delayed(Duration.zero);
       await HivePrefUtil.flush();
       expect(HivePrefUtil.getInt('videoFitIndex'), 0);
-      expect(HivePrefUtil.getString('preferResolution'), PlayerConsts.resolutions.first);
-      expect(HivePrefUtil.getString('preferResolutionCellular'), PlayerConsts.resolutions.first);
+      expect(HivePrefUtil.getString('preferResolution'), PlayerConsts.defaultResolution);
+      expect(HivePrefUtil.getString('preferResolutionCellular'), PlayerConsts.defaultResolution);
     });
 
     test('repairs direct runtime writes and exports only canonical playback preferences', () async {
@@ -260,11 +260,11 @@ void main() {
 
       expect(settings.resolvedVideoFitIndex, 0);
       expect(settings.resolvedVideoFitDescriptionKey, 'video_fit_default');
-      expect(settings.resolvedPreferResolution, PlayerConsts.resolutions.first);
-      expect(settings.resolvedPreferResolutionCellular, PlayerConsts.resolutions.first);
+      expect(settings.resolvedPreferResolution, PlayerConsts.defaultResolution);
+      expect(settings.resolvedPreferResolutionCellular, PlayerConsts.defaultResolution);
       expect(settings.toJson(), containsPair('videoFitIndex', 0));
-      expect(settings.toJson(), containsPair('preferResolution', PlayerConsts.resolutions.first));
-      expect(settings.toJson(), containsPair('preferResolutionCellular', PlayerConsts.resolutions.first));
+      expect(settings.toJson(), containsPair('preferResolution', PlayerConsts.defaultResolution));
+      expect(settings.toJson(), containsPair('preferResolutionCellular', PlayerConsts.defaultResolution));
       expect(settings.advanceVideoFitIndex(), 1);
       expect(settings.videoFitIndex.value, 1);
       settings.videoFitIndex.value = 5;
@@ -272,12 +272,12 @@ void main() {
 
       await Future<void>.delayed(Duration.zero);
       expect(settings.videoFitIndex.value, 0);
-      expect(settings.preferResolution.value, PlayerConsts.resolutions.first);
-      expect(settings.preferResolutionCellular.value, PlayerConsts.resolutions.first);
+      expect(settings.preferResolution.value, PlayerConsts.defaultResolution);
+      expect(settings.preferResolutionCellular.value, PlayerConsts.defaultResolution);
       await HivePrefUtil.flush();
       expect(HivePrefUtil.getInt('videoFitIndex'), 0);
-      expect(HivePrefUtil.getString('preferResolution'), PlayerConsts.resolutions.first);
-      expect(HivePrefUtil.getString('preferResolutionCellular'), PlayerConsts.resolutions.first);
+      expect(HivePrefUtil.getString('preferResolution'), PlayerConsts.defaultResolution);
+      expect(HivePrefUtil.getString('preferResolutionCellular'), PlayerConsts.defaultResolution);
     });
   });
 }

@@ -26,8 +26,8 @@ void main() {
 
       expect(qualities.map((quality) => quality.quality), ['高清', '流畅']);
       expect(qualities.first.selectionId, 'hd');
-      expect(qualities.first.data, ['https://cdn.test/hd1.m3u8', 'https://cdn.test/hd1.flv']);
-      expect(qualities.last.data, ['https://cdn.test/sd2.m3u8', 'https://cdn.test/sd2.flv']);
+      expect(qualities.first.data, ['https://cdn.test/hd1.flv', 'https://cdn.test/hd1.m3u8']);
+      expect(qualities.last.data, ['https://cdn.test/sd2.flv', 'https://cdn.test/sd2.m3u8']);
     });
 
     test('reads pull_data Flv/Hls arrays when legacy maps omit the quality', () {
@@ -50,10 +50,7 @@ void main() {
       });
 
       expect(qualities.single.selectionId, 'hd');
-      expect(qualities.single.data, [
-        'https://cdn.test/list.m3u8',
-        'https://cdn.test/list.flv',
-      ]);
+      expect(qualities.single.data, ['https://cdn.test/list.flv', 'https://cdn.test/list.m3u8']);
     });
 
     test('parses modern stream_data and excludes advertised choices without URLs', () {
@@ -186,7 +183,7 @@ void main() {
 
       expect(qualities.map((quality) => quality.selectionId), ['hd', 'sd', 'ld']);
       expect(qualities.any((quality) => quality.selectionId == 'origin'), isFalse);
-      expect(qualities.first.data, ['https://cdn.test/hd1.m3u8', 'https://cdn.test/hd1.flv']);
+      expect(qualities.first.data, ['https://cdn.test/hd1.flv', 'https://cdn.test/hd1.m3u8']);
     });
 
     test('uses pull-list quality_name as the label when option and resolution names are absent', () {
@@ -205,7 +202,7 @@ void main() {
 
       expect(qualities.single.selectionId, '超清');
       expect(qualities.single.quality, '超清');
-      expect(qualities.single.data, ['https://cdn.test/list.m3u8', 'https://cdn.test/list.flv']);
+      expect(qualities.single.data, ['https://cdn.test/list.flv', 'https://cdn.test/list.m3u8']);
     });
 
     test('does not expose Douyin audio-only renditions as video quality choices', () {
@@ -268,8 +265,7 @@ void main() {
         },
       });
       expect(qualities.map((q) => q.quality), ['原画', '超清', '高清', '标清']);
-      expect(qualities[1].data.first, 'https://cdn.test/hd1.m3u8');
+      expect(qualities[1].data.first, 'https://cdn.test/hd.flv');
     });
-
   });
 }

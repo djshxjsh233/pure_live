@@ -4,21 +4,21 @@ import 'package:pure_live/player/models/player_engine.dart';
 class PlayerConsts {
   static const String defaultKey = 'media3';
 
-  static const Map<String, PlayerEngine> engines = {
-    'media3': PlayerEngine.media3,
-    'mpv': PlayerEngine.mediaKit,
-  };
+  static const Map<String, PlayerEngine> engines = {'media3': PlayerEngine.media3, 'mpv': PlayerEngine.mediaKit};
 
-  static const Map<String, String> names = {
-    'media3': 'player_media3',
-    'mpv': 'player_mpv',
-  };
+  static const Map<String, String> names = {'media3': 'player_media3', 'mpv': 'player_mpv'};
 
   static String getKeyByI18nKey(String i18nKey) {
     return names.entries.firstWhere((e) => e.value == i18nKey, orElse: () => names.entries.first).key;
   }
 
   static const List<String> resolutions = ['原画', '蓝光8M', '蓝光4M', '超清', '流畅'];
+
+  /// Default opening tier. 原画/蓝光 (1080p60, ~8Mbps on Douyin) as the
+  /// silent default made long playback stall on ordinary networks
+  /// (measured 2026-12-27); 超清 (720p60) is the default cap and higher
+  /// tiers remain one manual tap away in the quality menu.
+  static const String defaultResolution = '超清';
   static const Map<String, String> resolutionLabelKeys = {
     '原画': 'prefer_resolution_option_original',
     '蓝光8M': 'prefer_resolution_option_blu_ray_8m',

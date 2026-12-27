@@ -42,8 +42,9 @@ class EngineCodecDecision {
 String normalizeLiveCodec(String? raw) {
   final value = (raw ?? '').trim().toLowerCase();
   return switch (value) {
-    'hevc' || 'h265' || 'hev1' || 'hvc1' => 'hevc',
-    'avc' || 'h264' || 'avc1' => 'avc',
+    // Douyin's qualities descriptor reports `v_codec` as bare `264`/`265`.
+    'hevc' || 'h265' || 'hev1' || 'hvc1' || '265' => 'hevc',
+    'avc' || 'h264' || 'avc1' || '264' => 'avc',
     _ => value,
   };
 }

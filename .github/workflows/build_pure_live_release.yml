@@ -49,9 +49,9 @@ concurrency:
   group: manual-build-${{ github.ref }}
   cancel-in-progress: false
 env:
-  FLUTTER_VERSION: 3.50.3
-  FLUTTER_LINUX_ARCHIVE: stable/linux/flutter_linux_3.50.3-stable.tar.xz
-  FLUTTER_LINUX_SHA256: 2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce
+  FLUTTER_VERSION: 3.50.4
+  FLUTTER_LINUX_ARCHIVE: stable/linux/flutter_linux_3.50.4-stable.tar.xz
+  FLUTTER_LINUX_SHA256: 42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468
 jobs:
   quality:
     name: Analyze, test and probe

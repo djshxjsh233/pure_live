@@ -16,6 +16,7 @@ void main() {
             'title': '三角洲行动',
             'owner': {
               'nickname': '主播',
+              'web_rid': 'stable-web-rid',
               'avatar_thumb': {
                 'url_list': ['https://example.com/avatar.webp'],
               },
@@ -30,8 +31,8 @@ void main() {
     ]);
 
     expect(rooms, hasLength(1));
-    expect(rooms.single.roomId, 'internal-room-id');
-    expect(rooms.single.link, 'https://live.douyin.com/internal-room-id');
+    expect(rooms.single.roomId, 'stable-web-rid');
+    expect(rooms.single.link, 'https://live.douyin.com/stable-web-rid');
     expect(rooms.single.liveStatus, LiveStatus.live);
     expect(rooms.single.onlineViewers, '321');
   });
@@ -85,10 +86,12 @@ void main() {
   });
 
   test('signed search URL adds a_bogus and msToken and keeps query params', () {
-    final url = DouyinSearch.signedUrlForTesting(
-      'https://www.douyin.com/aweme/v1/web/live/search/',
-      const {'keyword': '金木', 'offset': '0', 'count': '30', 'aid': '6383'},
-    );
+    final url = DouyinSearch.signedUrlForTesting('https://www.douyin.com/aweme/v1/web/live/search/', const {
+      'keyword': '金木',
+      'offset': '0',
+      'count': '30',
+      'aid': '6383',
+    });
     final uri = Uri.parse(url);
     expect(uri.host, 'www.douyin.com');
     expect(uri.path, '/aweme/v1/web/live/search/');
@@ -150,10 +153,11 @@ void main() {
   });
 
   test('general search stream endpoint signs with the same a_bogus/msToken scheme', () {
-    final url = DouyinSearch.signedUrlForTesting(
-      'https://www.douyin.com/aweme/v1/web/general/search/stream/',
-      const {'keyword': '主播C', 'offset': '0', 'count': '30'},
-    );
+    final url = DouyinSearch.signedUrlForTesting('https://www.douyin.com/aweme/v1/web/general/search/stream/', const {
+      'keyword': '主播C',
+      'offset': '0',
+      'count': '30',
+    });
     final uri = Uri.parse(url);
     expect(uri.path, '/aweme/v1/web/general/search/stream/');
     expect(uri.queryParameters['keyword'], '主播C');
