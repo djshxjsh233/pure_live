@@ -61,6 +61,8 @@ class DouyinSearch {
     if (configuredCookie.isNotEmpty) {
       _configuredCookieSnapshot = configuredCookie;
       _cookie = configuredCookie;
+      // Logging in lifts the anonymous login wall immediately.
+      _loginWallAt = null;
       return _cookie;
     }
 

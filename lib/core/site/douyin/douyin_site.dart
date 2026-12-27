@@ -678,7 +678,10 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
   /// - [webRid] 直播间RID
   /// - 返回直播间信息
   Future<LiveRoom> _getRoomDetailByWebRidApi(String webRid) async {
-    // 读取房间信息
+    // Stream URLs are signed and expire: every room open re-runs the
+    // enter API for fresh URLs. Nothing here caches a stream URL; only
+    // the anonymous ttwid session cookie is reused.
+    CoreLog.d('douyin enter api fresh room=$webRid at=${DateTime.now().toIso8601String()}');
     var data = await _getRoomDataByApi(webRid);
 
     var roomData = data["data"][0];
@@ -936,6 +939,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
     final openedRoom = detail.roomId ?? '';
     _flvFailureCounts.remove(openedRoom);
     _hlsStickyRooms.remove(openedRoom);
+    _countedFlvFailures.remove(openedRoom);
     _recoveryState.remove(openedRoom);
     final qualities = parseStreamQualities(detail.data);
     // One line of evidence per room open: tier order, first-line protocol
@@ -1288,6 +1292,8 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
     _recoveryState.clear();
     _flvFailureCounts.clear();
     _hlsStickyRooms.clear();
+    _countedFlvFailures.clear();
+    _manualSelectionRooms.clear();
   }
 
   // Per-room FLV adaptation for this viewing session. FLV is not
@@ -1299,6 +1305,10 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
   // its counters, so switching rooms starts from FLV again.
   static final Map<String, int> _flvFailureCounts = {};
   static final Set<String> _hlsStickyRooms = {};
+  // The manager may call the recovery resolver twice for one stall
+  // (fresh line, then advance line) with the same dead URL; count each
+  // distinct failed URL once so one stall cannot trip stickiness alone.
+  static final Map<String, Set<String>> _countedFlvFailures = {};
 
   static bool _isHlsUrl(String url) => (Uri.tryParse(url)?.path ?? '').toLowerCase().contains('.m3u8');
 
@@ -1307,6 +1317,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
   /// URL that stalled, so only real FLV failures count.
   static void noteLineFailure({required String webRid, required String? failedUrl}) {
     if (webRid.isEmpty || failedUrl == null || failedUrl.isEmpty || _isHlsUrl(failedUrl)) return;
+    if (!(_countedFlvFailures[webRid] ??= <String>{}).add(failedUrl)) return;
     final count = (_flvFailureCounts[webRid] ?? 0) + 1;
     _flvFailureCounts[webRid] = count;
     if (count >= 2 && _hlsStickyRooms.add(webRid)) {
@@ -1314,8 +1325,10 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
     }
   }
 
+  static bool hlsSticky(String webRid) => _hlsStickyRooms.contains(webRid);
+
   @visibleForTesting
-  static bool hlsStickyForTesting(String webRid) => _hlsStickyRooms.contains(webRid);
+  static bool hlsStickyForTesting(String webRid) => hlsSticky(webRid);
 
   // Manual quality/line switches reuse the recovery resolver to get a
   // fresh signed URL; they are not stalls and must not trigger the
@@ -1328,6 +1341,7 @@ class DouyinSite implements LiveSite, LiveSiteRecordRoomResolver, LivePlayRecove
     _manualSelectionRooms.add(webRid);
     _flvFailureCounts.remove(webRid);
     _hlsStickyRooms.remove(webRid);
+    _countedFlvFailures.remove(webRid);
   }
 
   /// Orders recovery lines for the room's adaptation state: FLV first

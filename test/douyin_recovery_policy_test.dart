@@ -69,14 +69,22 @@ void main() {
 
     test('second FLV failure sticks the room to HLS-first recovery lines', () {
       const urls = ['http://cdn.test/a.flv', 'http://cdn.test/a.m3u8'];
-      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: urls.first);
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=1');
       expect(DouyinSite.hlsStickyForTesting('room1'), isFalse);
       expect(DouyinSite.orderRecoveryUrls('room1', urls), urls);
-      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: urls.first);
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=2');
       expect(DouyinSite.hlsStickyForTesting('room1'), isTrue);
       expect(DouyinSite.orderRecoveryUrls('room1', urls), [urls.last, urls.first]);
       // Other rooms are unaffected.
       expect(DouyinSite.orderRecoveryUrls('room2', urls), urls);
+    });
+
+    test('same dead FLV URL counted once across resolver retries', () {
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=1');
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=1');
+      expect(DouyinSite.hlsStickyForTesting('room1'), isFalse);
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=2');
+      expect(DouyinSite.hlsStickyForTesting('room1'), isTrue);
     });
 
     test('HLS failures do not count toward FLV stickiness', () {
@@ -86,8 +94,8 @@ void main() {
     });
 
     test('manual selection clears stickiness', () {
-      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv');
-      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv');
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=1');
+      DouyinSite.noteLineFailure(webRid: 'room1', failedUrl: 'http://cdn.test/a.flv?sign=2');
       expect(DouyinSite.hlsStickyForTesting('room1'), isTrue);
       DouyinSite.noteManualSelection('room1');
       expect(DouyinSite.hlsStickyForTesting('room1'), isFalse);

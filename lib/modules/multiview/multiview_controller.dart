@@ -10,6 +10,7 @@ import 'package:pure_live/common/global/platform_utils.dart';
 import 'package:pure_live/common/utils/latest_async_value_queue.dart';
 import 'package:pure_live/core/interface/live_danmaku.dart';
 import 'package:pure_live/core/interface/live_site.dart';
+import 'package:pure_live/core/site/douyin/douyin_site.dart';
 import 'package:pure_live/model/live_play_quality.dart';
 import 'package:pure_live/modules/live_play/controllers/player_controller.dart';
 import 'package:pure_live/modules/multiview/cells/multiview_cell_player.dart';
@@ -155,9 +156,25 @@ class MultiviewController extends GetxController {
     }
 
     // 默认最高档（列表首项）；小格自动降质联动开启时小格取最低档（末项）。
-    final qualityIndex = preferLowest ? qualities.length - 1 : 0;
-    Future<MultiviewStreamSource> loadQuality(LivePlayQuality quality) async {
-      final resolution = await site.liveSite.resolvePlayUrls(detail: detail, quality: quality);
+    // Douyin defaults cap at 超清 like the main player; 原画 is manual.
+    final qualityIndex = capDouyinDefaultQualityIndex(
+      siteId: site.id,
+      qualities: qualities,
+      index: preferLowest ? qualities.length - 1 : 0,
+    );
+    Future<MultiviewStreamSource> loadQuality(LivePlayQuality quality, {bool initial = false}) async {
+      // Signed stream URLs expire: never replay the URLs captured when
+      // the cell opened. Recovery-capable sites (Douyin) re-run their
+      // enter API for a fresh signed URL on every quality load; the
+      // manual mark keeps Douyin's stall ladder out of a user switch.
+      if (site.id == Sites.douyinSite) {
+        DouyinSite.noteManualSelection(detail.roomId ?? '');
+      }
+      // The initial load uses the detail fetched just above; later
+      // quality switches re-resolve fresh instead of replaying it.
+      final resolution = !initial && site.liveSite is LivePlayRecoveryResolver
+          ? await site.liveSite.resolvePlayUrlsForRecovery(detail: detail, quality: quality)
+          : await site.liveSite.resolvePlayUrls(detail: detail, quality: quality);
       final nextUrls = resolution.urls;
       if (!resolution.hasSources) {
         throw StateError('multiview: no play urls for $platform/${room.roomId} @ ${quality.quality}');
@@ -189,7 +206,7 @@ class MultiviewController extends GetxController {
     }
 
     discoveryScope?.checkActive();
-    final initial = await loadQuality(qualities[qualityIndex]);
+    final initial = await loadQuality(qualities[qualityIndex], initial: true);
     discoveryScope?.checkActive();
     final owned = initial.ownedSource;
     if (owned != null) {
@@ -197,7 +214,7 @@ class MultiviewController extends GetxController {
         source: owned,
         qualities: initial.qualities,
         qualityIndex: initial.qualityIndex,
-        qualityLoader: loadQuality,
+        qualityLoader: (quality) => loadQuality(quality),
       );
     }
     return MultiviewStreamSource(

@@ -369,6 +369,8 @@ class PlayerController extends GetxController {
         return const PlaybackSourceRefreshResult(urls: <String>[], preferredLineIndex: 0);
       }
       final currentIndex = request.currentLineIndex.clamp(0, urls.length - 1);
+      // Douyin sticky-HLS rooms return HLS-first lines; the generic
+      // advance-line step would land back on FLV, so pin index 0 there.
       final preferredIndex = site.id == Sites.huyaSite
           ? HuyaTransportPolicy.selectRefreshedLine(
               urls: urls,
@@ -376,6 +378,8 @@ class PlayerController extends GetxController {
               currentLineIndex: currentIndex,
               advanceLine: request.advanceLine,
             )
+          : site.id == Sites.douyinSite && DouyinSite.hlsSticky(room.roomId ?? '')
+          ? 0
           : (request.advanceLine ? (currentIndex + 1) % urls.length : currentIndex);
       return PlaybackSourceRefreshResult(
         urls: urls,
