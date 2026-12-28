@@ -157,7 +157,7 @@ class MultiviewController extends GetxController {
 
     // 默认最高档（列表首项）；小格自动降质联动开启时小格取最低档（末项）。
     // Douyin defaults cap at 超清 like the main player; 原画 is manual.
-    final qualityIndex = capDouyinDefaultQualityIndex(
+    final qualityIndex = capDefaultQualityIndex(
       siteId: site.id,
       qualities: qualities,
       index: preferLowest ? qualities.length - 1 : 0,

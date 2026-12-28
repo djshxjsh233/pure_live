@@ -169,10 +169,24 @@ class DouyuSite
     return items;
   }
 
+  /// One-shot play response captured by [getPlayQualites]. That request
+  /// already returns a fresh signed URL for the server-selected rate/CDN;
+  /// re-asking for the same rate/CDN immediately afterwards was a whole
+  /// extra signed round trip on the startup path. The entry is consumed
+  /// once and expires quickly, so it can never become a cached stream URL
+  /// reused across room entries or reconnects.
+  static final Map<String, ({Map<String, dynamic> playData, DateTime issuedAt})> _prefetchedPlay = {};
+  static const Duration _prefetchMaxAge = Duration(seconds: 15);
+
   @override
   Future<List<LivePlayQuality>> getPlayQualites({required LiveRoom detail}) async {
     final roomId = detail.roomId ?? '';
+    final stopwatch = Stopwatch()..start();
     final playData = await _requestPlayData(roomId);
+    CoreLog.i('douyu getPlayQualites room=$roomId ms=${stopwatch.elapsedMilliseconds}');
+    if (roomId.isNotEmpty) {
+      _prefetchedPlay[roomId] = (playData: playData, issuedAt: DateTime.now().toUtc());
+    }
     final cdns = parseCdnCodes(playData);
     cdns.sort((a, b) {
       if (a.startsWith("scdn") && !b.startsWith("scdn")) {
@@ -277,16 +291,34 @@ class DouyuSite
     // in platform order. Unknown acknowledgements remain a separate cohort.
     final urlsByRate = <Object?, List<String>>{};
     Object? lastError;
-    for (final cdn in data.cdns) {
-      try {
-        final resolution = await resolvePlayUrl(roomId, data.rate, cdn);
-        if (resolution.urls.isEmpty) continue;
-        final urls = urlsByRate.putIfAbsent(resolution.appliedQualityData, () => <String>[]);
-        for (final url in resolution.urls) {
-          if (!urls.contains(url)) urls.add(url);
-        }
-      } catch (error) {
-        lastError = error;
+    // CDNs are independent signed requests; asking them serially multiplied
+    // startup latency by the CDN count. Fetch in parallel, then fold the
+    // results in advertised CDN order so cohort selection is unchanged.
+    final stopwatch = Stopwatch()..start();
+    final outcomes = await Future.wait([
+      for (final cdn in data.cdns)
+        () async {
+          try {
+            return (resolution: await resolvePlayUrl(roomId, data.rate, cdn), error: null as Object?);
+          } catch (error) {
+            return (resolution: null as LivePlayUrlResolution?, error: error);
+          }
+        }(),
+    ]);
+    CoreLog.i(
+      'douyu resolvePlayUrls room=$roomId rate=${data.rate} cdns=${data.cdns.length} '
+      'ms=${stopwatch.elapsedMilliseconds}',
+    );
+    for (final outcome in outcomes) {
+      final resolution = outcome.resolution;
+      if (resolution == null) {
+        lastError = outcome.error;
+        continue;
+      }
+      if (resolution.urls.isEmpty) continue;
+      final urls = urlsByRate.putIfAbsent(resolution.appliedQualityData, () => <String>[]);
+      for (final url in resolution.urls) {
+        if (!urls.contains(url)) urls.add(url);
       }
     }
     if (urlsByRate.isEmpty) {
@@ -325,7 +357,7 @@ class DouyuSite
 
   Future<LivePlayUrlResolution> resolvePlayUrl(String roomId, int rate, String cdn) async {
     final issuedAt = DateTime.now().toUtc();
-    final playData = await _requestPlayData(roomId, rate: rate, cdn: cdn);
+    final playData = _takePrefetchedPlay(roomId, rate, cdn) ?? await _requestPlayData(roomId, rate: rate, cdn: cdn);
     final rawRate = playData['rate'];
     // Unlike a bitrate, rate is an opaque integer identifier. Do not truncate
     // malformed fractions (e.g. 0.5) into a false source-quality acknowledgement.
@@ -339,6 +371,28 @@ class DouyuSite
       appliedQualityData: appliedRate != null && appliedRate >= 0 ? appliedRate : null,
       qualityUnconfirmed: appliedRate == null || appliedRate < 0,
     );
+  }
+
+  /// Consumes the one-shot [getPlayQualites] response when it already
+  /// answers this exact rate on the server-selected CDN. Any mismatch
+  /// (different rate, other CDN, stale entry) falls through to a fresh
+  /// signed request; the entry is dropped either way once examined for a
+  /// matching rate so it cannot be replayed later.
+  Map<String, dynamic>? _takePrefetchedPlay(String roomId, int rate, String cdn) {
+    final entry = _prefetchedPlay[roomId];
+    if (entry == null) return null;
+    if (DateTime.now().toUtc().difference(entry.issuedAt) > _prefetchMaxAge) {
+      _prefetchedPlay.remove(roomId);
+      return null;
+    }
+    final playData = entry.playData;
+    final appliedRate = _asInt(playData['rate']);
+    if (appliedRate == null || appliedRate != rate) return null;
+    final selectedCdn = playData['selected_cdn']?.toString().trim() ?? playData['rtmp_cdn']?.toString().trim() ?? '';
+    if (cdn.isNotEmpty && selectedCdn.isNotEmpty && cdn != selectedCdn) return null;
+    _prefetchedPlay.remove(roomId);
+    CoreLog.i('douyu prefetched play reused room=$roomId rate=$rate cdn=$cdn');
+    return playData;
   }
 
   Future<Map<String, dynamic>> _requestPlayData(String roomId, {int rate = -1, String cdn = ''}) async {
@@ -551,6 +605,10 @@ class DouyuSite
   }
 
   Future<Map<dynamic, dynamic>> _fetchRoomInfo(String roomId) async {
+    // Warm the signing session/descriptor while betard is in flight; the
+    // play request right after this would otherwise pay for them serially.
+    // ignore: unawaited_futures
+    DouyuUtils.warmUp();
     var result = await HttpClient.instance.getJson(
       "https://www.douyu.com/betard/$roomId",
       queryParameters: {},

@@ -639,6 +639,18 @@ class DouyuUtils {
     ).query;
   }
 
+  /// Warms the session and encryption descriptor in parallel with room
+  /// metadata so the signed play request does not wait on them serially
+  /// after betard returns. Never throws: a failed warm-up only means the
+  /// play path fetches them itself, exactly as before.
+  static Future<void> warmUp() async {
+    try {
+      await Future.wait([ensureFreshSession(), _encKeyUpdate()]);
+    } catch (_) {
+      // Best effort only; sign() retries on the play path.
+    }
+  }
+
   static Future<String> sign(String roomId, {int rate = -1, String cdn = '', bool forceRefresh = false}) async {
     await _encKeyUpdate(forceRefresh: forceRefresh);
     return buildSignedData(

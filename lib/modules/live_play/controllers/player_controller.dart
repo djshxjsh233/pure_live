@@ -110,6 +110,35 @@ int capDouyinDefaultQualityIndex({
   return index < capIndex ? capIndex : index;
 }
 
+/// Douyu default-tier cap: the top tier （蓝光10M/原画， 8-12Mbps measured
+/// 2026-12-28) opens only when picked manually. The automatic default
+/// stops at 蓝光4M (~4000k) or the first tier at/below it （超清/高清/流畅）,
+/// so startup buffering and long playback do not stall on the heaviest
+/// line. Qualities are high-to-low. Saved preferences are not rewritten;
+/// this only bounds the automatic opening choice.
+@visibleForTesting
+int capDouyuDefaultQualityIndex({
+  required String siteId,
+  required List<LivePlayQuality> qualities,
+  required int index,
+}) {
+  if (siteId != Sites.douyuSite || qualities.isEmpty) return index;
+  final capIndex = qualities.indexWhere(
+    (quality) => const {'蓝光4M', '超清', '高清', '标清', '流畅'}.contains(quality.quality.trim()),
+  );
+  if (capIndex < 0) return index;
+  return index < capIndex ? capIndex : index;
+}
+
+/// Applies every platform's automatic-default tier cap.
+int capDefaultQualityIndex({required String siteId, required List<LivePlayQuality> qualities, required int index}) {
+  return capDouyuDefaultQualityIndex(
+    siteId: siteId,
+    qualities: qualities,
+    index: capDouyinDefaultQualityIndex(siteId: siteId, qualities: qualities, index: index),
+  );
+}
+
 List<LivePlayQuality> _qualityChoicesWithConfirmation(
   List<LivePlayQuality> qualities,
   int requestedIndex,
@@ -652,11 +681,7 @@ class PlayerController extends GetxController {
 
     if (matchedIndex != -1) {
       _main.updatePlayer(
-        currentQuality: capDouyinDefaultQualityIndex(
-          siteId: currentSite.id,
-          qualities: playQualites,
-          index: matchedIndex,
-        ),
+        currentQuality: capDefaultQualityIndex(siteId: currentSite.id, qualities: playQualites, index: matchedIndex),
         hasUseDefaultResolution: true,
       );
       return;
@@ -668,7 +693,7 @@ class PlayerController extends GetxController {
     final targetIndex = (preferRatio * (availableQualities.length - 1)).round().clamp(0, availableQualities.length - 1);
 
     _main.updatePlayer(
-      currentQuality: capDouyinDefaultQualityIndex(siteId: currentSite.id, qualities: playQualites, index: targetIndex),
+      currentQuality: capDefaultQualityIndex(siteId: currentSite.id, qualities: playQualites, index: targetIndex),
       hasUseDefaultResolution: true,
     );
   }
